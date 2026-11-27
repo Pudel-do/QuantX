@@ -1,5 +1,7 @@
 __pycache__
+__pycache__/
 .env
+.venv/
 data/
 features/
 models/
@@ -8,3 +10,4 @@ parameter.json
 untitled_project/
 .vscode/
 db/data.db
+.claude/settings.json
