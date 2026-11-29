@@ -330,7 +330,13 @@ Alle Punkte sind im Code verifiziert [V]; die fachliche Auswirkung ist, wo verme
 - Spaltenreihenfolge der Modelldaten ist `[RSI, ATR, OBV, MACD, QUOTE]` (`ForecastModeling.py:160`, Feature-Liste aus `parameter.json`).
 - `_predict` entnimmt `prediction[0, 0]` (`core/models.py:310`), `evaluate` nutzt `y_test[:, 0]` (`core/models.py:227`) – also **Spalte 0 = RSI**, nicht `QUOTE`.
 - Der `target_scaler` ist dasselbe Scaler-Objekt, das für alle Spalten nacheinander neu gefittet wird (`core/base_model.py:71-81`); er ist nur deshalb auf `QUOTE` gefittet, weil `QUOTE` zufällig die letzte Spalte ist.
-- [A] Folge: Prognose, RMSE und Backtest beziehen sich vermutlich auf den (in Kursskala zurücktransformierten) RSI, nicht auf den Kurs. Muss vor der Migration empirisch bestätigt werden (z. B. Prognose eines geladenen Modells mit Spalte 0 vs. Spalte −1 vergleichen).
+- **[V] Empirisch bestätigt (2026-11-29)** mit `models/MSFT/test/check_lstm_target_column.py` (nur lesend, Modell-Pickles nachweislich unverändert) am Modell `2025-12-07 144016_OneStepLSTM` (Features `[RSI, ATR, OBV, QUOTE]`, Auswahl wie `get_best_modelid`):
+  - `target_scaler` ist auf `QUOTE` gefittet (mean 286.49, std 90.67), Spalte 0 der skalierten Daten ist exakt der z-Score von RSI.
+  - Das „Ziel“ in `evaluate()` (`y_test[:, 0]`) korreliert zu 1.000 mit RSI und nur zu 0.388 mit dem Kurs; Wertebereich 100–449 statt tatsächlich 421–472.
+  - Testfenster (90 Tage): RMSE Spalte 0 gegen Ist-Kurs 155.8, RMSE der QUOTE-Spalte gegen Ist-Kurs 81.3.
+  - Out-of-Sample (86 Tage nach Datenende 2025-12-31, Ist-Kurse aus `raw_prices`): RMSE Spalte 0 89.0, QUOTE-Spalte 36.2. Die Prognose aus Spalte 0 schwankt wie ein Oszillator (236 → 475 → 240).
+  - Nur das Modell `2025-10-05 173812` (nur `[QUOTE]`) ist nicht betroffen, weil dort QUOTE an Index 0 steht.
+  - Nebenbefunde: (a) Die `feature_cols` der gespeicherten MSFT-Modelle sind unterschiedlich (3 verschiedene Feature-Sets). (b) Das gespeicherte `rmse` (93.377) lässt sich nicht nachrechnen (132.0 mit Code-Logik), vermutlich weil ein späterer Refit die Gewichte verändert hat, ohne `rmse` zu aktualisieren (`refit_flag=True`, Datenende 2025-12-31, Datei zuletzt geändert am 28.01.2026). [A]
 
 ### 9.3 Modellverwaltung / Refit (beide Branches)
 - Refit überschreibt das Pickle unter derselben `model_id`; keine Historie, kein Refit-Zeitstempel, RMSE nicht neu berechnet (`core/models.py:477`).
@@ -379,9 +385,30 @@ Alle Punkte sind im Code verifiziert [V]; die fachliche Auswirkung ist, wo verme
 
 ## 10. Offene Fragen
 
-1. **LSTM-Zielspalte (9.2):** Ist bekannt bzw. beabsichtigt, dass Spalte 0 (RSI) prognostiziert wird? Soll die Migration das Verhalten 1:1 übernehmen (Regression) oder korrigieren? Davon hängen Regressionstest-Strategie und Vergleichbarkeit mit bestehenden Modellen ab.
-2. **Annualisierte Volatilität (9.1):** Korrigieren oder als Referenzverhalten beibehalten?
-3. **Währungssemantik:** Sollen `raw_prices` Originalwährung speichern und FX-Kurse separat (z. B. eigene Tabelle) abgelegt werden, oder bleibt die EUR-Konvertierung beim Ingest?
+1. ✅ **BEANTWORTET (2026-11-29) – LSTM-Zielspalte (9.2):** Ist bekannt bzw. beabsichtigt, dass Spalte 0 (RSI) prognostiziert wird? Soll die Migration das Verhalten 1:1 übernehmen (Regression) oder korrigieren?
+   - **Prüfung:** Der Fehler ist empirisch bestätigt (siehe 9.2, Skript `models/MSFT/test/check_lstm_target_column.py`).
+   - **Entscheidung:** In der Zielarchitektur wird die Zielspalte immer **bewusst gewählt** und nicht über die Spaltenposition bestimmt. Die Prognose bezieht sich **immer auf den Kurs**, nie auf eine Spalte aus `feature_cols`. Die Bezeichnung der Zielspalte wird in parameter.json definiert.
+   - 🏛️ **Langfristige Auswirkung (Architektur/Datenmodell):** Die Modell-Metadaten müssen mindestens Zielspalte, Feature-Liste und -Reihenfolge, Scaler-Typ und Sequenzlänge speichern. Bestehende Modelle mit Features sind nicht mit dem Zielverhalten kompatibel (betrifft Frage 6). Regressionstests gegen `main` dürfen beim Prognosewert nicht auf Gleichheit prüfen.
+2. ✅ **BEANTWORTET (2026-11-29) – Annualisierte Volatilität (9.1):** Korrigieren oder als Referenzverhalten beibehalten?
+   - **Entscheidung:** Korrektur auf `std · sqrt(252)` in **einer einzigen gemeinsamen Funktion**, die Performance-Tabellen, Sharpe-Anzeige und Portfolio-Optimierung gleichermaßen nutzen. Das wird als bewusste Abweichung von `main` dokumentiert; der Regressionstest prüft gegen die korrigierte Formel.
+   - **2a – Risikofreier Zins:** bleibt 0, wird aber als Parameter in `parameter.json` angelegt (z. B. `risk_free_rate: 0.0`) und wirkt in Sharpe-Anzeige und Optimierer gleichermaßen.
+   - **2b – Annualisierte Rendite:** unverändert stetig/arithmetisch (`mean(log returns) · 252`), Total Return weiterhin `exp(Σr) − 1`.
+   - **2c – Ort der Kennzahlen:** eigenes Modul für Finanzkennzahlen (z. B. `core/metrics.py`) mit Returns, Volatilität, Sharpe und Kumulierung sowie einer zentralen Konstante für die Handelstage (252). Dashboard-Adapter und `PortfolioGenerator` nutzen ausschließlich dieses Modul.
+   - **Status:** nur festgehalten, für eine spätere Implementierung vorgesehen; noch nichts umgesetzt.
+   - 🏛️ **Langfristige Auswirkung (Architektur):** Kennzahlen werden an genau einer Stelle definiert (2c). Das ist die Grundlage für später eventuell persistierte Kennzahlen bzw. den Dashboard-Cache und für einen neuen Konfigurationsparameter (2a).
+3. ✅ **BEANTWORTET (2026-11-29) – Währungssemantik:** Sollen `raw_prices` Originalwährung speichern und FX-Kurse separat (z. B. eigene Tabelle) abgelegt werden, oder bleibt die EUR-Konvertierung beim Ingest?
+   - **Entscheidung – Prinzip roh/verarbeitet:**
+     - `raw_prices` speichert Kurse in **Originalwährung**, so wie Yahoo Finance sie liefert. `assets.currency` beschreibt diese Werte korrekt.
+     - Neue Tabelle **`fx_rates`** (z. B. `currency`, `date`, `rate_to_base`, PK (`currency`, `date`)). Sie wird einmal je Währung geladen und von Preisen und Fundamentaldaten gemeinsam genutzt.
+     - Die Umrechnung in die Basiswährung (EUR) erfolgt in der **Verarbeitung** (`process_prices`), nicht mehr im `FinanceAdapter` beim Abruf.
+     - `price_features` ist die Tabelle der **verarbeiteten Preise** (EUR) samt Indikatoren. Eine dritte Preistabelle gibt es nicht.
+   - **Fundamentaldaten (gleiches Prinzip):** Eine Rohtabelle in `reportedCurrency` (wie FMP liefert) und eine verarbeitete Tabelle in EUR, umgerechnet mit `fx_rates` zum Berichtsdatum. `fx_rates` muss bis zum ältesten Fundamentaldatum zurückreichen (ggf. vor `base_start`). Konkrete Struktur siehe Frage 10.
+   - **3a – Volume:** `raw_prices` behält `volume` als Rohwert. `price_features` erhält zusätzlich ein verarbeitetes `volume`. Das ist eine bewusste, dokumentierte Doppelung roh/verarbeitet, damit alle von Dashboard und Modellen benötigten Werte in `price_features` liegen.
+   - **3b – Preisspalten in `price_features`:** `open`, `high`, `low`, `close`, `adj_close` in EUR; die bisherige Spalte `price` entfällt. Die Zielspalte für Prognose und Returns wird über `quote_id` bewusst gewählt (vgl. Frage 1).
+   - **3c – FX-Lücken:** Fehlende Wechselkurse werden mit dem letzten verfügbaren Kurs fortgeschrieben (forward fill). `rate_to_base` = EUR je 1 Einheit Fremdwährung.
+   - **Pence (GBp):** Der Faktor 0.01 wird vorerst ignoriert (bekanntes Thema, siehe 9.4).
+   - **Status:** nur festgehalten, für eine spätere Implementierung vorgesehen; noch nichts umgesetzt.
+   - 🏛️ **Langfristige Auswirkung (Datenmodell/Architektur, hoch):** Neue Tabelle `fx_rates`; Bedeutungswechsel von `raw_prices` zu Originalwährung; Schema-Änderung `price_features` (OHLC + adj_close + volume statt `price`); Verlagerung der FX-Logik vom `FinanceAdapter` in die Pipeline; zweistufiges Fundamentaldaten-Modell. `price_features` wird damit die zentrale Schnittstelle für Dashboard, Modelle und Portfolio. Eine spätere Umstellung würde ein vollständiges Neuladen der Rohdaten erfordern.
 4. **SMA-Strategie:** Soll die Grid-Optimierung (SMA1/SMA2) und der Strategie-Backtest aus `main` übernommen werden, oder ersetzen die festen `ma_short`/`ma_long` diese Funktion? Wohin gehören optimale Parameter (z. B. eigene Tabelle je Asset)?
 5. **Modellartefakte:** Sollen Modelle weiterhin als Pickle im Dateisystem liegen (DB nur Metadaten + Pfad) oder im Keras-Format (`.keras`)? Sollen Refits als neue Version (neue Zeile) statt Überschreiben erfasst werden?
 6. **Bestehende Modelle in `models/`:** Übernehmen (Metadaten-Backfill) oder neu trainieren?
