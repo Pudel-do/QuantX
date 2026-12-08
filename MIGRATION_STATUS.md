@@ -41,11 +41,12 @@ Regeln, Spalten, Blockeinteilung und Vorgehen: `FUNCTION_MATRIX.md` Kap. 0.
 | Block | Bereiche | Status | Bemerkung |
 |---|---|---|---|
 | A – Daten | 01–06, 14, Kap. 2 | ✅ freigegeben (2026-12-08) | erstellt 2026-12-07; offene Punkte K-01 bis K-07 und Nachtrag FX (Q18h) am 2026-12-08 entschieden; Hinweis H-01 |
-| B – ML | 07–09 | ⏳ offen | |
+| B – ML | 07–09 | ✅ freigegeben (2026-12-08) | erstellt 2026-12-08; offene Punkte K-08 bis K-15 am 2026-12-08 entschieden; Hinweis H-02 |
 | C – Portfolio, Dashboard, Querschnitt | 10–13, X; Gesamtprüfung | ⏳ offen | Platzhalter `X:…` aus Block A durch IDs ersetzen |
+| Offene Punkte Block B (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-08 bis K-15 → PROJECT_ANALYSIS §10, Q19a–Q19h; neue Abweichungen A-15 bis A-18; K-12 abweichend von der Empfehlung mit eigener Forecast-Pipeline (Q19e), ergänzt um Erst-Training und Pipeline-Optionen |
 | Offene Punkte Block A (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-01 bis K-07 → PROJECT_ANALYSIS §10, Q18a–Q18g; Nachtrag aus dem Review: FX-Kurse (Q18h, F-02.02), Klarstellung D-04/D-05; daraus neue Abweichungen A-06 bis A-10. K-07 ist neu aus K-04 entstanden |
 
-**Nächster Schritt:** Block B (ML, Bereiche 07–09) erstellen. Commits erstellt der Nutzer selbst.
+**Nächster Schritt:** Block C (Portfolio, Dashboard, Querschnitt; Bereiche 10–13 und X) in einer neuen Sitzung erstellen. Vorgemerkt: Konfigurationsumbau `parameter.json` (Q18f, Q19d, Q19e, Q19h; entfallend u. a. `base_end`, `sma_short`/`sma_long`, `refit_epochs`, `use_hp_tuning`, `use_model_training`), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige der Modellherkunft (Q19e). Commits erstellt der Nutzer selbst.
 
 ---
 
