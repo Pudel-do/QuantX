@@ -402,7 +402,7 @@ Alle Punkte sind im Code verifiziert [V]; die fachliche Auswirkung ist, wo verme
      - Neue Tabelle **`fx_rates`** (z. B. `currency`, `date`, `rate_to_base`, PK (`currency`, `date`)). Sie wird einmal je Währung geladen und von Preisen und Fundamentaldaten gemeinsam genutzt.
      - Die Umrechnung in die Basiswährung (EUR) erfolgt in der **Verarbeitung** (`process_prices`), nicht mehr im `FinanceAdapter` beim Abruf.
      - `price_features` ist die Tabelle der **verarbeiteten Preise** (EUR) samt Indikatoren. Eine dritte Preistabelle gibt es nicht.
-   - **Fundamentaldaten (gleiches Prinzip):** Eine Rohtabelle in `reportedCurrency` (wie FMP liefert) und eine verarbeitete Tabelle in EUR, umgerechnet mit `fx_rates` zum Berichtsdatum. `fx_rates` muss bis zum ältesten Fundamentaldatum zurückreichen (ggf. vor `base_start`). Konkrete Struktur siehe Frage 10.
+   - **Fundamentaldaten (gleiches Prinzip):** Eine Rohtabelle in `reportedCurrency` (wie FMP liefert) und eine verarbeitete Tabelle in EUR, umgerechnet mit `fx_rates` zum Berichtsdatum. `fx_rates` muss bis zum ältesten Fundamentaldatum zurückreichen (ggf. vor `base_start`). **→ Präzisiert durch 18h:** Währungen und Startdatum je Währung aus Rohpreisen und Fundamentaldaten, Ticker-Regel. Konkrete Struktur siehe Frage 10.
    - **3a – Volume:** `raw_prices` behält `volume` als Rohwert. `price_features` erhält zusätzlich ein verarbeitetes `volume`. Das ist eine bewusste, dokumentierte Doppelung roh/verarbeitet, damit alle von Dashboard und Modellen benötigten Werte in `price_features` liegen.
    - **3b – Preisspalten in `price_features`:** `open`, `high`, `low`, `close`, `adj_close` in EUR; die bisherige Spalte `price` entfällt. Die Zielspalte für Prognose und Returns wird über `quote_id` bewusst gewählt (vgl. Frage 1).
    - **3c – FX-Lücken:** Fehlende Wechselkurse werden mit dem letzten verfügbaren Kurs fortgeschrieben (forward fill). `rate_to_base` = EUR je 1 Einheit Fremdwährung.
@@ -642,3 +642,76 @@ Alle Punkte sind im Code verifiziert [V]; die fachliche Auswirkung ist, wo verme
    - **Auswirkungen auf bestehende Entscheidungen** (dort jeweils vermerkt): 5g und 6e (Training nur nach `forecast_flag`), 7b (Auswahl im Backtesting), 8b (überholt: alle Assets, Entfernen per Wartungsbefehl, Befund 9.6 kein Fehler), 9 (Views ohne Asset-Filter), 10d und 11 (alle Assets), 16 (Auswahl zeigt Namen, speichert Ticker).
    - **Status:** nur festgehalten, für eine spätere Implementierung vorgesehen; noch nichts umgesetzt.
    - 🏛️ **Langfristige Auswirkung (Architektur/Datenmodell, mittel):** Die Steuerung der Anzeige wandert aus der Konfiguration in die App. `assets` wird zum wachsenden Universum aller jemals aufgenommenen Assets; seine Größe bestimmt die Laufzeit der Pipeline und die Zahl der API-Aufrufe. Wegfall von `active_flag`; das Dashboard bleibt rein lesend.
+18. ✅ **BEANTWORTET (2026-12-08) – Offene Punkte der Funktionsmatrix, Block A (FUNCTION_MATRIX Kap. 5, K-01 bis K-06):** Detailentscheidungen, die bei der Erstellung der Funktionsmatrix aufgefallen sind.
+   - **18a – Handelskalender und `base_end` (K-01):**
+     - **Ausgangslage [V]:** `main` legt alle Kurse auf ein gemeinsames Werktagsraster `freq="B"` von `base_start` bis `base_end` (`main:GetAndProcessData.py:42-63`) und berechnet `log(P_t / P_t-1)` ohne vorheriges `dropna` (`misc/utils.py:42-53`). An einem Feiertag sind die Rendite des Feiertags **und** die des Folgetags NaN; die Kursbewegung über die Lücke geht verloren. `base_end` wird in `main` nur an dieser Stelle verwendet. `013` berechnet die Renditen je Asset auf echten Handelstagen (`pipeline/process_prices.py:102-118`) und ignoriert `base_end`.
+     - **Auswirkung in den Referenzdaten [V]:** `data/raw/closing_quotes.csv` (36 ETFs, 2020-01-01 bis 2026-02-20) hat nach dem jeweiligen Listing 1.143 Kurslücken, daraus 1.866 NaN-Renditen. Beispiel LYP6.DE: Gesamtrendite `main` 29,8 %, auf echten Handelstagen 36,1 %. Betroffen sind damit Gesamtrendite, ann. Rendite, Kovarianz und Optimierer.
+     - **Entscheidung:**
+       - Renditen werden **je Asset auf echten Handelstagen** berechnet (wie `013`); das Werktagsraster entfällt.
+       - Der Parameter **`base_end` entfällt**. Sein einziger Zweck (Backtest-Stichtag) wird durch `forecasts` abgedeckt (Frage 7).
+       - Kennzahlen über mehrere Assets (Korrelation, Kovarianz, Portfoliorendite) arbeiten im breiten Format mit NaN an Tagen, an denen eine Börse geschlossen ist; `corr`/`cov` paarweise wie in `main`. **Kein ffill** über Assets hinweg.
+       - Bewusste Abweichung von `main` (FUNCTION_MATRIX A-06). Regression für tägliche Renditen nur auf Tagen, an denen in `main` weder `t` noch `t-1` eine Lücke ist; Gesamtrendite, ann. Kennzahlen und Korrelation gegen eine auf echten Handelstagen neu berechnete Referenz mit Toleranz.
+     - Verworfen: Werktagsraster wie `main` (Renditeverlust an Lücken bleibt); `base_end` als optionales Enddatum behalten.
+     - 🏛️ **Langfristige Auswirkung (gering):** Ein Parameter weniger in `parameter.json`; Grundsatz „keine künstliche Zeitachse, Lücken bleiben NaN“ für alle Kennzahlen über mehrere Assets.
+   - **18b – Fehlende Kurswerte (K-02):**
+     - **Ausgangslage [V]:** `main` verwirft NaN-Zeilen per `dropna` vor dem MA-Backtest (`DataAnalysis.py:94, 102, 115`) und vor dem Training (`ForecastModeling.py:66, 151`); `ffill` nur in Grafiken (`main:core/dashboard_adapter.py:391, 577`). Diese NaN stammen fast ausschließlich aus dem Werktagsraster (entfällt nach 18a). In `013` ist `clean_data` (ffill, `pipeline/process_prices.py:30-33`) definiert, aber ungenutzt; Indikatoren und Renditen werden ungefiltert berechnet. `raw_prices` erlaubt NULL in allen Wertspalten. Tatsächliches Vorkommen: lokale DB 0 von 5.218 Zeilen mit `adj_close`/`close` NULL, `features/daily_trading_data.pkl` 0 NaN-Zeilen; eine Zeile mit `volume = 0` (gültiger Wert).
+     - **Entscheidung:**
+       - `raw_prices` speichert unverändert, was Yahoo liefert, einschließlich NULL (Rohdaten-Prinzip, Frage 3 und 8).
+       - `process_prices` **verwirft je Asset Zeilen ohne Kurs nach `quote_id`** (nach der EUR-Umrechnung), bevor Indikatoren und Renditen berechnet werden, und protokolliert die Anzahl je Asset (vgl. 17e).
+       - **Kein ffill** von Kursen: ffill erzeugt künstliche Nullrenditen und verzerrt Volatilität und Sharpe.
+       - Fehlende Einzelwerte in `high`/`low`/`volume` bei vorhandenem Kurs bleiben NaN; die Zeile bleibt erhalten (ATR/OBV dort lokal NaN). `volume = 0` ist ein gültiger Wert.
+       - `clean_data` entfällt.
+       - FX-Lücken werden weiterhin per ffill geschlossen (3c); das ist eine Umrechnungsgröße, keine Rendite.
+     - Keine Abweichung von `main` (auch dort werden Zeilen ohne Kurs verworfen).
+     - Verworfen: Schwellwert je Asset für den Anteil fehlender Kurse; begrenzter ffill einzelner Lücken.
+     - 🏛️ **Langfristige Auswirkung (gering):** Grundsatz „Rohdaten vollständig, Bereinigung genau an einer Stelle (`process_prices`)“.
+   - **18c – EMA: `com` oder `span` (K-03):**
+     - **Ausgangslage [V]:** `013` ruft `ewm(PARAMETER["ma_short"])` bzw. `ewm(PARAMETER["ma_long"])` auf (`pipeline/process_prices.py:42-43`). Das erste Positionsargument von `ewm` ist in pandas 2.2.2 `com`; bei 40/120 entspricht das `span` 81/241. Der MACD nutzt ausdrücklich `span=` (`pipeline/process_prices.py:56-57`, ebenso `main:ForecastModeling.py`). `main` hat keine EMA außer im MACD; `ema_short`/`ema_long` werden in `013` nur gespeichert (LSTM-Features, 4a).
+     - **Entscheidung:** `ewm(span=ma_short)` bzw. `ewm(span=ma_long)`, damit „Fenster n“ bei SMA, EMA und MACD dieselbe Bedeutung hat. Übrige Defaults (`adjust=True`, kein `min_periods`) wie beim MACD; Vorlauf durch Berechnung über die gesamte Historie (A-04).
+     - Korrektur gegenüber `013`, keine Abweichung von `main` (dort keine Referenz). Unit-Test gegen eine Referenz mit α = 2/(n+1).
+     - Verworfen: `com` beibehalten (nur explizit benannt); eigene Parameter `ema_short`/`ema_long` in `parameter.json`.
+     - 🏛️ **Langfristige Auswirkung (gering):** Feature-Definition der LSTM-Modelle; da `models/` ohnehin neu aufgebaut wird (Frage 6), entsteht kein Kompatibilitätsproblem.
+   - **18d – MA-Strategie: Asset-Umfang und Mindesthistorie (K-04):**
+     - **Ausgangslage [V]:** `main` optimiert nur die Tickerliste ohne Benchmark (`main:DataAnalysis.py:180-215`); das Dashboard zeigt die MA-Charts nur für Aktien-Ticker. Nach 17f ist die Benchmark in keinem Dashboard-Bereich auswählbar. 17a bezieht „alle Assets“ auf die Eingangsdaten; die MA-Strategie ist ein Analyseergebnis. Ist die Kursreihe kürzer als SMA2, liefert `vectorized_backtesting` ein leeres DataFrame; `exp(sum())` ergibt dann 1 für Markt und Strategie und die Sortierung gibt stillschweigend 20/180 als „optimal“ zurück (`main:DataAnalysis.py:94-161`).
+     - **Entscheidung:**
+       - Die MA-Strategie läuft für **alle Assets mit `benchmark_flag = false`** (einschließlich Assets, die nicht mehr in der Tickerliste stehen, 17c). Für die Benchmark bleiben `ma_strategy` leer und `sma_opt_short/long` NULL; es gibt keinen Verbraucher.
+       - **Mindesthistorie:** Hat ein Asset im Stichprobenzeitraum (abhängig von `use_ma_training`) weniger als `max(SMA2-Grid) + 2` gültige Kurse, wird die Optimierung übersprungen und protokolliert (17e). Keine Zeile in `ma_strategy`, `sma_opt_*` bleibt NULL. Korrektur gegenüber `main` (FUNCTION_MATRIX A-07).
+     - Verworfen: alle Assets einschließlich Benchmark (Berechnung ohne Verbraucher); Verhalten bei kurzer Historie wie `main`.
+     - Nebenbefund: unterschiedliche Bewertungsfenster je Grid-Kombination → FUNCTION_MATRIX K-07.
+     - 🏛️ **Langfristige Auswirkung (gering):** Grundsatz „Analyseergebnisse nur für Assets mit Verbraucher, Eingangsdaten für alle Assets“; `ma_strategy` kann für einzelne Assets fehlen, das Dashboard muss das abfangen.
+   - **18e – Letzter Kurs für Long-Positionen (K-05):**
+     - **Ausgangslage [V]:** `main` lädt beim Dashboard-Start je Ticker live den Kurs des aktuellen bzw. vorherigen Werktags inkl. `.info`-Aufruf und EUR-Umrechnung (`FinanceAdapter.get_last_quote`, `core/finance_adapter.py:46-77`; `main:Visualization.py:70-79`), Spalte nach `quote_id`. Daraus berechnet `PortfolioGenerator.get_actual_invest` die ganzzahlige Stückzahl, das angepasste Gewicht und den Betrag (`core/portfolio_generator.py:124-141`). Das widerspricht 5a/9 („Dashboard liest nur“). Am letzten verfügbaren Tag gilt `adj_close = close` (lokale DB 3/3, `features/daily_trading_data.pkl` 36/36).
+     - **Entscheidung:**
+       - Der letzte Kurs je Asset kommt aus **`price_features`**: neueste Zeile je Asset, Spalte **`close`** (EUR; gehandelter Kurs, am letzten Tag identisch mit `adj_close`). Kein Live-Abruf; `get_last_quote` entfällt.
+       - Das Kursdatum wird je Asset mitgeliefert und im Dashboard angezeigt (vgl. 9a; Ausgestaltung in Block C).
+       - Asset ohne Kurs: keine Long-Position, als fehlend gekennzeichnet, kein Abbruch (17e).
+       - `get_actual_invest` bleibt fachlich unverändert (Block C, Bereich 11).
+     - Bewusste Abweichung von `main` (FUNCTION_MATRIX A-08): Stand des letzten Pipeline-Laufs statt Live-Kurs beim Start.
+     - Verworfen: Kursspalte nach `quote_id`; optionaler Live-Abruf per Button (bricht „Dashboard liest nur“).
+     - 🏛️ **Langfristige Auswirkung (gering):** Kein Yahoo-Zugriff mehr aus dem Dashboard; die Aktualität der Long-Positionen hängt vom letzten Pipeline-Lauf ab.
+   - **18f – Ungenutzte Parameter `sma_short`/`sma_long` (K-06):**
+     - **Ausgangslage [V]:** Die Schlüssel stehen nur in `config/parameter.json:24-25`; weder `main` noch `013` lesen sie. SMA und EMA nutzen `ma_short`/`ma_long` (`pipeline/process_prices.py:37-43`). Die gleichnamigen **Spalten** `price_features.sma_short`/`sma_long` sind davon unabhängig und bleiben (Frage 4).
+     - **Entscheidung:** Die Schlüssel `sma_short`/`sma_long` entfallen. Die Umsetzung wird mit den übrigen Parameteränderungen im Konfigurations-Arbeitspaket gebündelt (Block C, `X:Konfiguration`). Da `parameter.json` nicht versioniert ist, betrifft das die lokale Datei.
+     - Verworfen: `sma_*` behalten und stattdessen `ma_*` entfernen.
+     - 🏛️ **Langfristige Auswirkung (keine):** reine Bereinigung der Konfiguration.
+   - **18g – MA-Grid: gemeinsames Bewertungsfenster (K-07, Nebenbefund aus 18d):**
+     - **Ausgangslage [V]:** `vectorized_backtesting` verwirft per `dropna` die Zeilen, bis SMA2 definiert ist (`main:DataAnalysis.py:102`). Jede Grid-Kombination wird damit auf einem anderen Zeitraum bewertet (SMA2 = 180 startet ~100 Handelstage früher als SMA2 = 280); das Ranking in `ma_optimization` vergleicht unterschiedliche Zeiträume. Nachbau auf `data/raw/closing_quotes.csv`: identisches Optimum wie `optimal_moving_averages.csv` bei 34 von 36 Assets; mit gemeinsamem Fenster ändert sich das Optimum bei **14 von 36** Assets (z. B. MTH.PA: `main` 40/220 mit +17,7 % Outperformance, gemeinsames Fenster bestes Ergebnis 20/190 mit −2,2 %).
+     - **Entscheidung:**
+       - Die Grid-Optimierung bewertet alle Kombinationen auf **demselben Fenster**, beginnend an dem Tag, ab dem die längste SMA2 des Grids definiert ist (bei `use_ma_training` innerhalb der Trainingsstichprobe). Passend zur Mindesthistorie aus 18d.
+       - `ma_strategy` speichert den tatsächlich verwendeten Bewertungszeitraum (Stichprobenzeitraum, Frage 4).
+       - Der Backtest einer einzelnen Kombination (Grafik) bleibt wie in `main` und beginnt ab der eigenen SMA2.
+     - Bewusste Abweichung von `main` (FUNCTION_MATRIX A-09).
+     - Verworfen: ungleiche Fenster wie `main`; gemeinsames Fenster auch für den Einzel-Backtest.
+     - 🏛️ **Langfristige Auswirkung (gering):** Optimale Fenster und Outperformance-Werte weichen bei rund 40 % der Referenz-Assets von `main` ab; die Werte sind dafür über die Kombinationen vergleichbar.
+   - **18h – FX-Kurse: Währungen, Historie und Ticker (Nachtrag zu F-02.02, präzisiert Frage 3):**
+     - **Ausgangslage [V]:** `main` ermittelt den FX-Ticker ausschließlich über `config/exchange_rates.json` (`USD → EUR=X`, `GBp → GBPEUR=X`; beide notieren EUR je Einheit Fremdwährung, passend zu `rate_to_base`). Fehlt eine Währung, wird nur gewarnt und mit Faktor 1 weitergerechnet (`core/finance_adapter.py:206-210`); schlägt der Download fehl, ist `converter` undefiniert (`:155`, `:204`). Fundamentaldaten tragen eine eigene `reportedCurrency`, die von `assets.currency` abweichen kann.
+     - **Entscheidung:**
+       - **Währungen:** alle Währungen aus `assets.currency` **und** aus der Berichtswährung der rohen Fundamentaldaten, ohne die Basiswährung.
+       - **Historie je Währung:** Start = frühestes Datum aus den Rohpreisen der Assets dieser Währung und den Berichtsdaten der Fundamentaldaten dieser Währung, **minus 7 Kalendertage** (damit ffill auch für Stichtage am Wochenende einen Vorgängerwert hat); Ende = heute; je Lauf voller Abruf mit Upsert (Frage 8). Ersetzt die Formulierung „bis zum ältesten Fundamentaldatum“ aus Frage 3.
+       - **Reihenfolge:** FX-Abruf nach dem Laden von Rohpreisen und rohen Fundamentaldaten, vor `process_prices` und der EUR-Umrechnung der Fundamentaldaten.
+       - **Ticker:** Standardregel `<Währung><Basiswährung>=X` (z. B. `CHFEUR=X`); Ausnahmen in `exchange_rates.json`, die bestehenden Einträge `USD → EUR=X` und `GBp → GBPEUR=X` bleiben. [A] Die Verfügbarkeit der Regel-Ticker bei Yahoo wird bei der Umsetzung per Testabruf geprüft.
+       - **Fehlerfall:** Kein FX-Kurs ermittelbar → protokollieren, Lauf fortsetzen (17e); betroffene EUR-Werte bleiben **NaN**, nie Faktor 1. Korrektur gegenüber `main` (FUNCTION_MATRIX A-10).
+     - Verworfen: Ticker nur über die Konfigurationsdatei; ein gemeinsames Startdatum für alle Währungen.
+     - 🏛️ **Langfristige Auswirkung (gering):** `fx_rates` deckt automatisch alle benötigten Währungen und Zeiträume ab; neue Währungen erfordern in der Regel keinen Konfigurationseintrag.
+   - **Status:** nur festgehalten, für eine spätere Implementierung vorgesehen; noch nichts umgesetzt.
+   - 🏛️ **Langfristige Auswirkung (gesamt, gering bis mittel):** Fünf bewusste Abweichungen von `main` (A-06 bis A-10); Wegfall der Parameter `base_end`, `sma_short`, `sma_long`; kein Yahoo-Zugriff mehr aus dem Dashboard.

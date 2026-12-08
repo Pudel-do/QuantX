@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-07 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-08 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -25,7 +25,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 
 | # | Phase | Status | Ergebnis |
 |---|---|---|---|
-| 1 | Analyse beider Branches | ✅ abgeschlossen | `PROJECT_ANALYSIS.md` (Q1–Q17 beantwortet) |
+| 1 | Analyse beider Branches | ✅ abgeschlossen | `PROJECT_ANALYSIS.md` (Q1–Q17 beantwortet; Q18 aus der Funktionsmatrix ergänzt) |
 | 2 | Funktionsmatrix | 🔄 in Arbeit | `FUNCTION_MATRIX.md` |
 | 3 | Migrationsplan | ⏳ offen | `MIGRATION_PLAN.md` |
 | 4 | Freigabe des Plans | ⏳ offen | – |
@@ -40,12 +40,12 @@ Regeln, Spalten, Blockeinteilung und Vorgehen: `FUNCTION_MATRIX.md` Kap. 0.
 
 | Block | Bereiche | Status | Bemerkung |
 |---|---|---|---|
-| A – Daten | 01–06, 14, Kap. 2 | 🔍 im Review | erstellt 2026-12-07; offene Punkte K-01 bis K-06, Hinweis H-01 |
+| A – Daten | 01–06, 14, Kap. 2 | ✅ freigegeben (2026-12-08) | erstellt 2026-12-07; offene Punkte K-01 bis K-07 und Nachtrag FX (Q18h) am 2026-12-08 entschieden; Hinweis H-01 |
 | B – ML | 07–09 | ⏳ offen | |
 | C – Portfolio, Dashboard, Querschnitt | 10–13, X; Gesamtprüfung | ⏳ offen | Platzhalter `X:…` aus Block A durch IDs ersetzen |
-| Offene Punkte (Kap. 5) | – | ⏳ offen | Entscheidung vor dem Migrationsplan; Ergebnis nach PROJECT_ANALYSIS §10 |
+| Offene Punkte Block A (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-01 bis K-07 → PROJECT_ANALYSIS §10, Q18a–Q18g; Nachtrag aus dem Review: FX-Kurse (Q18h, F-02.02), Klarstellung D-04/D-05; daraus neue Abweichungen A-06 bis A-10. K-07 ist neu aus K-04 entstanden |
 
-**Nächster Schritt:** Review von Block A durch den Nutzer (inkl. Entscheidung zu K-01 bis K-06 oder Vertagung bis nach Block C). Nach Freigabe: Commit (nur mit Zustimmung), dann Block B erstellen.
+**Nächster Schritt:** Block B (ML, Bereiche 07–09) erstellen. Commits erstellt der Nutzer selbst.
 
 ---
 
