@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-08 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-09 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -25,7 +25,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 
 | # | Phase | Status | Ergebnis |
 |---|---|---|---|
-| 1 | Analyse beider Branches | ✅ abgeschlossen | `PROJECT_ANALYSIS.md` (Q1–Q17 beantwortet; Q18 aus der Funktionsmatrix ergänzt) |
+| 1 | Analyse beider Branches | ✅ abgeschlossen | `PROJECT_ANALYSIS.md` (Q1–Q17 beantwortet; Q18/Q19 aus der Funktionsmatrix ergänzt) |
 | 2 | Funktionsmatrix | 🔄 in Arbeit | `FUNCTION_MATRIX.md` |
 | 3 | Migrationsplan | ⏳ offen | `MIGRATION_PLAN.md` |
 | 4 | Freigabe des Plans | ⏳ offen | – |
@@ -41,12 +41,15 @@ Regeln, Spalten, Blockeinteilung und Vorgehen: `FUNCTION_MATRIX.md` Kap. 0.
 | Block | Bereiche | Status | Bemerkung |
 |---|---|---|---|
 | A – Daten | 01–06, 14, Kap. 2 | ✅ freigegeben (2026-12-08) | erstellt 2026-12-07; offene Punkte K-01 bis K-07 und Nachtrag FX (Q18h) am 2026-12-08 entschieden; Hinweis H-01 |
-| B – ML | 07–09 | ✅ freigegeben (2026-12-08) | erstellt 2026-12-08; offene Punkte K-08 bis K-15 am 2026-12-08 entschieden; Hinweis H-02 |
-| C – Portfolio, Dashboard, Querschnitt | 10–13, X; Gesamtprüfung | ⏳ offen | Platzhalter `X:…` aus Block A durch IDs ersetzen |
+| B – ML | 07–09 | ✅ freigegeben (2026-12-08) | erstellt 2026-12-08; offene Punkte K-08 bis K-15 am 2026-12-08 entschieden; Nachtrag K-16 (Q19i) am 2026-12-09; Hinweis H-02 |
+| C – Portfolio, Dashboard, Querschnitt | 10–13, X; Gesamtprüfung | 🔍 Entwurf zur Prüfung (2026-12-09) | 43 Zeilen (F-10.01–F-10.09, F-11.01–F-11.06, F-12.01–F-12.16, F-13.01–F-13.03, F-X.01–F-X.09); Platzhalter `X:…` ersetzt; Kap. 2 (D-16, D-17 neu), Kap. 3 (A-19 bis A-22), Kap. 4 fortgeschrieben; Gesamtprüfung Kap. 6; offene Punkte K-17 bis K-23 |
+| Review Block C: Startparameter | – | ✅ geklärt (2026-12-09) | `base_start` bleibt Start des Datenabrufs; `model_start` wird zu `data_start` (Modell-Standardwerte, je Konfiguration überschreibbar, Q19h); F-X.05 präzisiert; Prüfung `data_start` ≥ `base_start` in die Empfehlung zu K-22 aufgenommen |
+| Review Block C: Gleichgewichtung | – | ✅ entschieden (2026-12-09) | Portfoliotyp Gleichgewichtung entfällt → PROJECT_ANALYSIS Q20a; F-10.05 „Entfällt“, F-11.01 angepasst, A-22; Startwert der Optimierer bleibt |
+| Nachtrag K-16 (Kap. 5) | – | ✅ entschieden (2026-12-09) | Rückfrage zu K-15: Änderung von `prediction_days` → Q19i (Variante A: Horizont in `model_versions`, Refit-Auslöser, Auswahl nur bei gleichem Horizont, Mindesthistorie); angepasst F-07.03, F-08.02, F-09.01, F-09.02, F-09.04, F-09.06, D-11 |
 | Offene Punkte Block B (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-08 bis K-15 → PROJECT_ANALYSIS §10, Q19a–Q19h; neue Abweichungen A-15 bis A-18; K-12 abweichend von der Empfehlung mit eigener Forecast-Pipeline (Q19e), ergänzt um Erst-Training und Pipeline-Optionen |
 | Offene Punkte Block A (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-01 bis K-07 → PROJECT_ANALYSIS §10, Q18a–Q18g; Nachtrag aus dem Review: FX-Kurse (Q18h, F-02.02), Klarstellung D-04/D-05; daraus neue Abweichungen A-06 bis A-10. K-07 ist neu aus K-04 entstanden |
 
-**Nächster Schritt:** Block C (Portfolio, Dashboard, Querschnitt; Bereiche 10–13 und X) in einer neuen Sitzung erstellen. Vorgemerkt: Konfigurationsumbau `parameter.json` (Q18f, Q19d, Q19e, Q19h; entfallend u. a. `base_end`, `sma_short`/`sma_long`, `refit_epochs`, `use_hp_tuning`, `use_model_training`), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige der Modellherkunft (Q19e). Commits erstellt der Nutzer selbst.
+**Nächster Schritt:** Review des Entwurfs von Block C durch den Nutzer; danach K-17 bis K-23 entscheiden (→ PROJECT_ANALYSIS §10 als Q20) und die Zeilen mit Art „–“ sowie Kap. 3 fortschreiben. Anschließend Phase 3 (MIGRATION_PLAN.md). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
 
 ---
 
