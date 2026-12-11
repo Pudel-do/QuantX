@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-11 (Gerüst, Kap. 0 festgelegt) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-11 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-04) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
@@ -13,7 +13,7 @@ Der Plan setzt die Funktionsmatrix in Arbeitspakete (AP) um. Die Matrix beschrei
 1. **Keine neuen Entscheidungen:** Fachliche Festlegungen stehen nur in PROJECT_ANALYSIS §10 und werden per `Q…` referenziert. Ergibt sich beim Planen eine fachliche Frage, wird sie in Kap. 7 als offener Punkt (`P-..`) geführt und vom Nutzer entschieden.
 2. **Vollständige Zuordnung:** Jede F-ID der Matrix gehört zu genau einem AP. Die Spalte „AP“ der Matrix wird nach der Freigabe des Plans einmalig gefüllt.
 3. **Abhängigkeiten nur rückwärts:** Ein AP setzt nur frühere APs voraus.
-4. **Ersetzte Altteile:** Jedes AP nennt die Altteile aus FUNCTION_MATRIX Kap. 4, die es ersetzt (Checkliste für AP 15).
+4. **Ersetzte Altteile:** Jedes AP nennt die Altteile aus FUNCTION_MATRIX Kap. 4, die es ersetzt (Checkliste für AP 16).
 5. **Testbarkeit:** Jedes AP ist einzeln testbar und hat konkrete Testfälle (U/I/R/M) sowie Abnahmekriterien. Testfälle zu Abweichungen leiten sich aus FUNCTION_MATRIX Kap. 3 ab.
 6. **Lauffähigkeit zwischen den APs (festgelegt 2026-12-11):** Nach jedem AP läuft die Datenpipeline und alle Tests sind grün. Das Dashboard darf eingeschränkt sein, bis die Market-Sektion neu aufgebaut ist (AP 13 nach dem Schnitt in Kap. 4; im vorläufigen Schnitt AP 12).
 7. **Ablauf je AP:** Branch und `git status` prüfen → umsetzen → testen → MIGRATION_STATUS.md aktualisieren → Commit durch den Nutzer.
@@ -219,10 +219,209 @@ Hinweise:
 - Die Zuordnung ist vollständig: alle 105 Zeilen der Matrix genau einmal (per Skript geprüft).
 
 ## 5. AP-Steckbriefe
-*(Runde 2, ausstehend)*
+
+Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile werden im AP funktional abgelöst und erst in AP 16 gelöscht (FUNCTION_MATRIX Kap. 4), außer „angepasst“ (Änderung im AP selbst). Integrationstests rufen nie Yahoo oder FMP auf (Kap. 6.4). Größe: S ≈ 1 Sitzung, M ≈ 2–3, L ≈ 4 und mehr.
+
+### AP 01 – Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests · Größe M
+- **Ziel:** versionierte, geprüfte Konfiguration; Einstiegspunkte ohne Import-Nebeneffekte; Schema ohne `env` und ohne automatischen Reset; lauffähige Test-Infrastruktur.
+- **F-IDs:** F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 · **Abh.:** –
+- **Ersetzte Altteile:** Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter (in der neuen Struktur ersetzt); `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, `core/logging_config.py`, `db/engine.py`, `app.py` (Import-Nebeneffekte), `constant.json` (`datamodel`, `columns`), `requirements.txt` (angepasst).
+- **Dateien:** neu `config/settings.py`, `config/parameter.example.json`, `run_maintenance.py` (`reset-schema`, Kap. 6.2), `requirements-dev.txt`, `tests/conftest.py`, `tests/regression/reference_manifest.json`, Hilfsfunktionen für Referenzdaten; angepasst `db/init_tables.py`, `misc/schema_utils.py`, `db/engine.py`, `core/logging_config.py`, `app.py`, `run_pipeline.py`, `requirements.txt`, `config/constant.json`, `.gitignore` (falls nötig); bestehende Pipeline-Schritte lesen ihre Werte aus dem Konfigurationsobjekt statt `read_json("parameter.json")`.
+- **Schnittstellen:** `load_settings() -> Settings` (Abbruch mit allen Fehlern); `init_schema()` nur `CREATE … IF NOT EXISTS`; Tabellenliste über `sqlalchemy.inspect`.
+- **Optimierungen:** keine.
+- **Tests:** U je Prüfregel aus Q20g; U Vorlage besteht die Prüfung; I `init_schema` zweimal hintereinander ohne Fehler und ohne Datenverlust; I kein Einstiegspunkt lädt beim Import `.env` oder öffnet die DB; U Schutzprüfung gegen `db/data.db`; R-Hilfsfunktionen: `skip` bei fehlenden Dateien, Fehler bei abweichender Prüfsumme.
+- **Abnahme:** `pytest` grün; `run_pipeline.py` läuft mit der neuen `parameter.json` wie vorher (Kap. 6.1); `parameter.json` des Nutzers auf die neue Struktur umgestellt (durch den Nutzer, Vorlage als Muster).
+- **Risiken:** Altskripte aus `main` laufen danach nicht mehr (alte Schlüssel fehlen); gewollt, schützt zugleich die Referenzdaten (Kap. 6.3).
+
+### AP 02 – Upsert, Laufprotokoll, Orchestrierung · Größe M
+- **Ziel:** idempotenter Datenlauf mit Protokoll.
+- **F-IDs:** F-X.02, F-X.03, F-X.04, F-13.03 · **Abh.:** 01
+- **Ersetzte Altteile:** `RunPipeline.py`, Parameter `get_data`; angepasst `run_pipeline.py`, `misc/schema_utils.write_sql`.
+- **Dateien:** `misc/schema_utils.py` (`upsert`, `replace_for_asset`), `db/repositories/pipeline_runs.py`, `sql/schema/` (`pipeline_runs`), `run_pipeline.py`, bestehende Schritte (`INSERT OR IGNORE` → Upsert bzw. Ersetzen je Asset).
+- **Schnittstellen:** `upsert(table, key_cols, df)`; `replace_for_asset(table, asset_id, df)` in einer Transaktion; `PipelineRunRepository.start(pipeline) -> run_id`, `.finish(run_id, status)`; Schrittliste in `run_pipeline.py`, in die spätere APs ihren Schritt einhängen.
+- **Optimierungen:** keine.
+- **Tests:** U Upsert aktualisiert vorhandene Zeilen (z. B. geändertes `adj_close`); U Ersetzen je Asset lässt andere Assets unberührt, Rollback bei Fehler; I zwei Läufe mit gleichen (gefälschten) Quelldaten → identische Tabelleninhalte; I Schrittfehler → `status = 'failed'`, `finished_at` gesetzt.
+- **Abnahme:** Datenlauf schreibt `pipeline_runs`; zweiter Lauf ändert nichts.
+- **Risiken:** gering.
+
+### AP 03 – Assets, Stammdaten, Stock-Infos · Größe M
+- **Ziel:** Asset-Universum nach Q17 mit einem `.info` je Asset und Lauf.
+- **F-IDs:** F-01.01–F-01.05, F-14.04, F-14.05 · **Abh.:** 02
+- **Ersetzte Altteile:** `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name`; `AssetRepository` zieht nach `db/repositories/assets.py` (E-01).
+- **Dateien:** `sql/schema/` (`assets` geändert, `stock_infos` neu), `db/repositories/assets.py`, `db/repositories/stock_infos.py`, `pipeline/ingest_assets.py`, `core/finance_adapter.py`.
+- **DDL:** `assets` − `name`, − `active_flag`, + `forecast_flag`, + `quote_type`; `stock_infos` (Kap. 2). Neuaufbau per `reset-schema` (Kap. 6.2).
+- **Optimierungen:** ein `.info`-Aufruf je Asset und Lauf statt bisher bis zu drei (bereits Q11).
+- **Tests:** U Liste fügt nur hinzu (entfernter Ticker bleibt, Q17c); U `benchmark_flag` per `=` (Ticker mit `_`, das bei `LIKE` als Platzhalter wirkt); U `forecast_flag` aus der Liste, Benchmark nie; U fehlender Stock-Info-Wert → keine Zeile, übrige bleiben (A-02); I `.info` genau einmal je Asset und Lauf (gezählter Fake); I Upsert der Namen bei geändertem `shortName`.
+- **Abnahme:** `assets` und `stock_infos` nach einem Lauf gefüllt; Dashboard darf eingeschränkt sein (Regel 6).
+- **Risiken:** Feld `quoteType` bei Yahoo [A, Q5g] → bei Umsetzung per Testabruf prüfen; fehlt es, bleibt `quote_type` NULL.
+
+### AP 04 – Rohpreise in Originalwährung · Größe S
+- **Ziel:** `raw_prices` in Originalwährung, ohne Umrechnung und ohne `.info` beim Abruf.
+- **F-IDs:** F-02.01, F-03.01 · **Abh.:** 03
+- **Ersetzte Altteile:** `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns`; angepasst `FinanceAdapter.get_trade_data`/`_download_data`, `misc/utils.get_business_day`/`get_last_business_day`.
+- **Dateien:** `core/finance_adapter.py`, `pipeline/ingest_raw_prices.py`, `db/repositories/prices.py`.
+- **Optimierungen:** Kandidat: Abruf aller Ticker in einem `yf.download`-Aufruf statt je Ticker. Nur umsetzen, wenn fehlende Daten weiterhin je Asset erkannt und protokolliert werden (Q17e); Nachweis: gleiche Zeilen wie der Einzelabruf (gefälschte Antwort im Test).
+- **Tests:** U Abruf ohne Umrechnung (gefälschte Antwort in USD bleibt USD); U Asset ohne Daten → Protokoll, Lauf läuft weiter; I Upsert übernimmt rückwirkend geändertes `adj_close`.
+- **Abnahme:** `raw_prices` in Originalwährung. Bis AP 07 rechnet `process_prices` übergangsweise auf Originalwährung (Dashboard eingeschränkt).
+- **Risiken:** Änderungen der yfinance-Schnittstelle (Version 0.2.61 festgeschrieben, AP 01).
+
+### AP 05 – Fundamentaldaten roh · Größe S
+- **Ziel:** konfigurierte FMP-Kennzahlen je Asset im Long-Format.
+- **F-IDs:** F-14.01, F-14.02 · **Abh.:** 03
+- **Ersetzte Altteile:** `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols`; angepasst `FinanceAdapter.get_fundamental`, `_establish_fmb_connection`.
+- **Dateien:** `sql/schema/` (`fundamentals_raw`), `db/repositories/fundamentals.py`, `pipeline/ingest_fundamentals.py`, `core/finance_adapter.py`.
+- **Optimierungen:** keine.
+- **Tests:** U nur konfigurierte Kennzahlen, `period = 'FY'`; U doppelte Kennzahl aus zwei Abschlüssen → eine Zeile (PK); U leere Antwort (ETF) → Protokoll, kein Abbruch; I Upsert.
+- **Abnahme:** `fundamentals_raw` nach einem Lauf gefüllt (soweit FMP liefert); API-Key weiter aus der Umgebungsvariablen.
+- **Risiken:** FMP-Tarifgrenzen [A, Q10a]; keine Regressionsreferenz (H-01).
+
+### AP 06 – FX-Kurse und Fundamentaldaten in EUR · Größe M
+- **Ziel:** `fx_rates` nach Q18h; `fundamentals` in EUR.
+- **F-IDs:** F-02.02, F-03.02, F-14.03 · **Abh.:** 04, 05
+- **Ersetzte Altteile:** `FinanceAdapter._fundamental_converter`; angepasst `config/exchange_rates.json` (nur Ausnahmen).
+- **Dateien:** `sql/schema/` (`fx_rates`, `fundamentals`), `db/repositories/fx_rates.py`, `pipeline/ingest_fx_rates.py`, `pipeline/process_fundamentals.py`, `core/finance_adapter.py`.
+- **Optimierungen:** keine.
+- **Tests:** U Währungen aus `assets` und `fundamentals_raw` ohne EUR; U Start je Währung = frühestes Datum − 7 Tage; U Ticker-Regel und Ausnahme; U Währung ohne Kurs → Protokoll, EUR-Werte NaN, nie Faktor 1 (A-10); U Umrechnung zum Berichtsdatum mit ffill, alle Kennzahlen (A-03).
+- **Abnahme:** `fx_rates` und `fundamentals` gefüllt; Schrittfolge nach Q18h.
+- **Risiken:** Verfügbarkeit der Regel-Ticker bei Yahoo [A, Q18h] → Testabruf bei Umsetzung.
+
+### AP 07 – Vorverarbeitung, Indikatoren, Renditen · Größe M
+- **Ziel:** `price_features` und `return_features` nach Zielschema, in EUR.
+- **F-IDs:** F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 · **Abh.:** 06
+- **Ersetzte Altteile:** `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering` (Indikatoren, Vola), `misc/utils.calculate_returns`, `pipeline/process_prices.clean_data`.
+- **Dateien:** `sql/schema/` (`price_features`, `return_features` geändert), `core/indicators.py` (neu, Formeln aus `pipeline/process_prices.py` ohne DB), `pipeline/process_prices.py`.
+- **DDL:** `price_features` − `price`, + OHLC/`adj_close`/`volume`, + `sma_opt_*`; `return_features` `return` → `daily_returns`. Neuaufbau nur der abgeleiteten Tabellen (Kap. 6.2).
+- **Optimierungen:** Kandidat: Rohpreise und FX für alle Assets in einer Abfrage lesen statt je Asset; Nutzen gering (36 Assets), nur bei einfacher Umsetzung. Nachweis: gleiche Ergebnistabellen.
+- **Tests:** U EUR-Umrechnung mit ffill, fehlender FX-Kurs → NaN; U Zeilen ohne Kurs nach `quote_id` verworfen und gezählt (Q18b); U EMA mit `span` (Q18c); U Kursspalte nach `quote_id` (E-07); R F-06.01 gegen `data/raw/stock_returns.csv` nur auf Tagen ohne Lücke in t und t−1 (A-06); R RSI/MACD/ATR/OBV/Vola gegen `data/processed/model_data.pkl` nach der Vorlaufphase, OBV über Tagesdifferenzen, MACD mit Toleranz (A-04, H-02).
+- **Abnahme:** Datenpipeline vollständig bis `process_prices` in EUR.
+- **Risiken:** Referenzdaten sind fast nur EUR-Assets (H-01): FX-Pfad nur synthetisch geprüft.
+
+### AP 08 – Kennzahlenmodul · Größe S
+- **Ziel:** alle Kennzahlen an genau einer Stelle (Q2c, Q7c).
+- **F-IDs:** F-06.03–F-06.07, F-08.03 · **Abh.:** 07
+- **Ersetzte Altteile:** `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns`.
+- **Dateien:** `core/metrics.py`.
+- **Optimierungen:** Funktionen arbeiten spaltenweise auf DataFrames (ein Aufruf für alle Assets statt Schleife je Asset wie `core/dashboard_adapter.py:66-73`); `cumulate_returns` als `exp(cumsum)` über alle Spalten statt Schleife je Spalte (`misc/utils.py:55-73`). Nachweis: gleiche Werte wie die Einzelberechnung (exakt bzw. 1e-12).
+- **Tests:** U jede Formel an Handbeispielen; U Vola = std · sqrt(252) (A-01), Sharpe mit `risk_free_rate`; U Korrelation paarweise über NaN; U RMSE/MAE/MAPE vektorisiert; R Gesamt- und ann. Rendite gegen die Altformeln auf denselben Eingangsdaten.
+- **Abnahme:** keine Kennzahlenformel mehr außerhalb von `core/metrics.py` im neuen Code.
+- **Risiken:** gering.
+
+### AP 09 – MA-Strategie · Größe M
+- **Ziel:** Strategie-Modul und Pipeline-Schritt nach Q4, Q18d, Q18g.
+- **F-IDs:** F-05.04–F-05.06 · **Abh.:** 07, 08
+- **Ersetzte Altteile:** `DataAnalysis.vectorized_backtesting`, `ma_optimization`, `get_moving_averages`, `concat_dict_to_df`, Skriptteil `__main__`; `misc/utils.ts_train_test_split`.
+- **Dateien:** `core/strategy.py`, `pipeline/optimize_ma_strategy.py`, `sql/schema/` (`ma_strategy`), `db/repositories/ma_strategy.py`.
+- **Optimierungen:** Grid vektorisiert: alle gleitenden Durchschnitte des Grids einmal berechnen und Positionen sowie Strategierenditen aller 121 Kombinationen als Matrix bewerten statt 121 Einzel-Backtests mit DataFrame-Aufbau (`main:DataAnalysis.py:118-161`). Nachweis: Ergebnis je Kombination gleich dem Einzel-Backtest (Toleranz 1e-12), gleiches Optimum.
+- **Tests:** R F-05.04 je Kombination gegen die eingefrorene Altfunktion (Kap. 6.3) auf Referenzkursen; R F-05.05 gegen einen Nachbau mit gemeinsamem Fenster (A-09); U zu kurze Reihe → übersprungen, protokolliert, keine Zeile (A-07); U `use_ma_training` mit `ma_train_ratio`; I `ma_strategy` je Asset überschrieben, `sma_opt_*` gesetzt bzw. NULL; Benchmark ausgenommen.
+- **Abnahme:** Datenpipeline vollständig (alle Schritte aus F-X.03).
+- **Risiken:** gering.
+
+### AP 10 – ML-Kern und Modellkonfigurationen · Größe L
+- **Ziel:** `OneStepLSTM` nach den Korrekturen aus Q19; Konfigurationen aus `parameter.json`.
+- **F-IDs:** F-07.01–F-07.06, F-07.08, F-09.01 · **Abh.:** 07
+- **Ersetzte Altteile:** `ForecastModeling.merge_features`, `data_cleaning`, `filter_model_featuers`, `get_feature_scaler`; angepasst `core/base_model.py`, `OneStepLSTM.preprocess_data`/`build_model`/`train`/`_create_sequences`/`predict`/`_predict`, `misc/utils.get_log_path`.
+- **Dateien:** `core/model_configs.py`, `core/base_model.py`, `core/models.py`, `sql/schema/` (`model_configs`), `db/repositories/model_configs.py`, Lesefunktion der Modelldaten in `db/repositories/prices.py`.
+- **Schnittstellen:** `build_configs(settings) -> list[ConfigDefinition]` (Standardwerte zusammengeführt, normalisiert, Fingerabdruck); `ModelConfigRepository.sync(asset_id, definitions)` (neu anlegen, unverändert lassen, entfernte bzw. geänderte deaktivieren); `OneStepLSTM(config).fit(data, mode='evaluation'|'full')`, `.predict(context, horizon) -> DataFrame[horizon_step, target_date, value]`.
+- **Optimierungen:** `_create_sequences` über `numpy.lib.stride_tricks.sliding_window_view` statt Python-Schleife (Nachweis: identische Arrays); rekursive Prognose über `model(x, training=False)` statt `model.predict` je Schritt (Nachweis: Prognosewerte gleich innerhalb 1e-6).
+- **Tests:** U Zusammenführen der Standardwerte, Fingerabdruck stabil bzw. geändert, entfernt → inaktiv, `prediction_days` je Konfiguration abgelehnt (Q19h); U ein Scaler je Spalte, Fit nur auf Train bzw. allen Daten (A-16); U Zielwert aus der benannten Spalte unabhängig von der Reihenfolge (A-11); U Schichtparameter gleich der Konfiguration, ungültige Konfiguration abgelehnt (A-17); U gleicher Seed → gleiche Startgewichte (Q19g); U Mindesthistorie → übersprungen (Q19i); U `target_date` Werktag, `horizon_step` fortlaufend (A-18); R Modelldaten gegen `model_data.pkl` nach der Vorlaufphase (H-02); I (slow) kurzes Training auf synthetischen Daten mit festem Seed, RMSE innerhalb Toleranz.
+- **Abnahme:** Training und Prognose für ein Asset im Test lauffähig; Seed-Standardwert festgelegt und dokumentiert.
+- **Risiken:** Nichtdeterminismus von TensorFlow (Toleranzen, Q19g); Laufzeit der ML-Tests (Marker `slow`).
+
+### AP 11 – Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung · Größe L
+- **Ziel:** vollständiger Ablauf „Forecast/Refit“ nach Q5, Q19 und Q20k als eigener Einstiegspunkt.
+- **F-IDs:** F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 · **Abh.:** 08, 10
+- **Ersetzte Altteile:** `ForecastModeling.model_building`, `model_backtesting`, Skriptteil `__main__`; `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp` (Import `keras_tuner`), `evaluate`, `_new_data_check`, `_refit_model`; `misc/utils.get_best_modelid`, `create_in_pred_fig`/`plot_to_image` (angepasst); `FileAdapter.save_model`/`load_model`; Parameter `use_hp_tuning`, `use_model_training`; Ordner `models/` (Altmodelle).
+- **Dateien:** `sql/schema/` (`model_versions`, `forecasts`, Index), `sql/dashboard/` (`v_active_model`, `v_latest_future_forecast`, `v_forecast_backtest`), `db/repositories/model_versions.py`, `db/repositories/forecasts.py`, `pipeline/forecast/refit.py`, `tuning.py`, `retention.py`, `run_forecast_pipeline.py`, `run_maintenance.py` (`remove-asset`, `deactivate-tuned`), `core/models.py` (Holdout-Bewertung, Artefakte).
+- **Optimierungen:** Auswahl per SQL statt Laden aller Pickles (bereits Q7c).
+- **Tests:** U „perfekter“ Prognostiker → RMSE = 0 (A-15); U Bedarfsprüfung: keine Version, `data_end` veraltet, `prediction_days` geändert, `--force-refit` (Q19i); I Refit erzeugt neue Zeile, Vorgänger unverändert (A-12); I Auswahl per SQL gegen synthetische Metadaten, nur gleicher Horizont; I Full-Fit: `data_end` = letzter Datentag, Kennzahlen übernommen (A-13); I zweiter Lauf ohne neue Daten erzeugt keine Prognose (Q20k); I Aufbewahrung: Dateien der letzten N Versionen plus aktive, `artifacts_removed` gesetzt; I `forecast_flag` entfernt → aktive Version deaktiviert (F-09.09); I Backtest-View mit Feiertag im Horizont (A-18); I ohne erfolgreichen Datenlauf → Abbruch; I `remove-asset` mit Rückfrage; I (slow) Tuning mit Mini-Suchraum erzeugt `origin = 'tuned'`, höchstens eine aktive je Asset.
+- **Abnahme:** `run_forecast_pipeline.py` erzeugt für die Prognose-Ticker Versionen, Holdout-Kennzahlen und `future`-Prognosen; Ordner `models/` erst nach ausdrücklicher Freigabe gelöscht (Q6e).
+- **Risiken:** größtes AP; ist es in der Umsetzung zu groß, wird eine Teilung (z. B. Tuning und Wartung abtrennen) vorgeschlagen und erst nach Freigabe als Planänderung vorgenommen.
+
+### AP 12 – Dashboard-Grundgerüst · Größe M
+- **Ziel:** Struktur, Auswahl, Regler, Styling und Cache für alle Sektionen.
+- **F-IDs:** F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 · **Abh.:** 02, 03, 07
+- **Ersetzte Altteile:** `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `dashboard/layout_data.load_active_assets`; angepasst `core/dashboard_adapter.py` (Altimporte, `lru_cache`, Filter `active_flag`), `dashboard/layout_data.load_slider_values` (→ `dashboard/components/sliders.py`), `PerformanceTableStyler`, `app.py`.
+- **Dateien:** `app.py`, `dashboard/layout.py`, `dashboard/sections/` (Gerüst), `dashboard/components/tables.py`, `sliders.py`, `dashboard/styles/table_styles.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`, `sql/dashboard/` (`v_asset_names`, `v_returns`, `v_latest_price`).
+- **Optimierungen:** keine über Q9/Q17i hinaus.
+- **Tests:** U Cache: gleiche `run_id` → Treffer, neue `run_id` → einmal neu laden, laufende/fehlgeschlagene Läufe ändern nichts; U Anzeigename mit Ersatzregel und Leerzeichen; U gespeicherte Auswahl gegen vorhandene Assets abgeglichen, Benchmark nicht auswählbar; U Regler-Umrechnung mit `TZ` westlich von UTC (Q20f); U Styling: Stufen halboffen, 0 neutral, Heatbar proportional, Spalten aus `port_keys` (Q20e); M Gerüst.
+- **Abnahme:** Dashboard startet mit Auswahl, Reglern und Cache; neuer Datenlauf ohne Neustart sichtbar. **Vor der Umsetzung zu entscheiden:** optionale Anzeige des Datenstands (F-12.16, Q9a).
+- **Risiken:** gering.
+
+### AP 13 – Market-Sektion · Größe S
+- **Ziel:** Market-Sektion auf der neuen Grundlage; Ende der Einschränkung aus Regel 6.
+- **F-IDs:** F-12.04–F-12.06 · **Abh.:** 08, 12
+- **Ersetzte Altteile:** Inline-Kumulierung und Altkennzahlen in `core/dashboard_adapter.py`; `dashboard/callbacks.py` (→ `dashboard/sections/market.py`).
+- **Dateien:** `dashboard/sections/market.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`.
+- **Optimierungen:** keine.
+- **Tests:** U Daten der Sektion für eine Auswahl (ohne Benchmark, Schlüssel Ticker); R Performance-Tabelle gegen eine auf echten Handelstagen neu berechnete Referenz (A-01, A-06); M.
+- **Abnahme:** Market-Sektion vollständig.
+- **Risiken:** gering.
+
+### AP 14 – Portfolio · Größe L
+- **Ziel:** Portfolio-Modul und -Sektion nach Q20a–Q20d.
+- **F-IDs:** F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 · **Abh.:** 08, 11, 12
+- **Ersetzte Altteile:** `core/portfolio_generator.py` (alle genutzten Funktionen), `PortfolioGenerator.get_equal_weights`, Schlüssel `equal` in `port_keys`; Portfolio-Teil von `Visualization.py`.
+- **Dateien:** `core/portfolio.py`, `dashboard/sections/portfolio.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`, `config/constant.json`.
+- **Optimierungen:** Kovarianzmatrix einmal je Optimierung statt in jedem Aufruf der Zielfunktion (`core/portfolio_generator.py:151-170`); Portfoliorendite als Matrixprodukt statt Schleife je Ticker (`:35-53`). Nachweis: gleiche Gewichte (Toleranz 1e-9 bzw. 0,001 nach A-25) und gleiche Renditen.
+- **Tests:** U gemeinsames Fenster, NaN → 0 im Fenster, kein gemeinsamer Tag (A-23); R Gewichte Min-Varianz/Max-Sharpe gegen `main` für Auswahlen mit gleicher Historie, Toleranz 0,001 (A-19, A-25); U ungültige Custom-Summe, `success = false`, ungerundete Gewichte (A-25); U zukünftige Rendite: Schritt 1, ältere `as_of_date`, Asset ohne Prognose, keine Prognose, Reglerende vor dem Datenrand (A-24); R Stückzahlen gegen `portfolio_long_position.pkl` (A-08); U Custom-Umverteilung als reine Funktion gleich `main`; M leere Auswahl (A-20), drei Typen (A-22).
+- **Abnahme:** Portfolio-Sektion vollständig.
+- **Risiken:** Referenzgewichte aus `main` hängen an der Renditebasis mit Business-Day-Gitter (A-06); Vergleich nur für Auswahlen ohne Lücken bzw. mit dokumentierter Toleranz.
+
+### AP 15 – Technical und Backtesting · Größe M
+- **Ziel:** restliche Sektionen.
+- **F-IDs:** F-12.09–F-12.14 · **Abh.:** 06, 09, 11, 12
+- **Ersetzte Altteile:** Technical- und Backtesting-Teil von `main:core/dashboard_adapter.py` (Funktionen nur in `main`).
+- **Dateien:** `dashboard/sections/technical.py`, `backtesting.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`.
+- **Optimierungen:** keine.
+- **Tests:** U Strategie-Daten über die gesamte Historie, nur zugeschnitten, Outperformance mit Optimierungszeitraum (Q20i); U Asset ohne Optimierungsergebnis → nur Kurs; U Fundamentaldaten leer → Hinweis; U Stock-Infos neuester Wert je Asset; I Backtesting-Daten mit synthetischen Versionen: nur aktive Version, Horizont angezeigt (A-21); M.
+- **Abnahme:** alle Sektionen vollständig.
+- **Risiken:** gering.
+
+### AP 16 – Altcode-Bereinigung · Größe M
+- **Ziel:** Altteile aus FUNCTION_MATRIX Kap. 4 entfernen (F-X.09).
+- **F-IDs:** F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 · **Abh.:** alle
+- **Ersetzte Altteile:** alle mit Verbleib „ersetzt“ oder „entfällt“, u. a. `GetAndProcessData.py`, `DataAnalysis.py`, `ForecastModeling.py`, `PortfolioConstruction.py`, `Visualization.py`, `RunPipeline.py`, `core/file_adapter.py`, `core/portfolio_generator.py`, `core/asset_adapter.py`, Altfunktionen in `misc/utils.py`, `MultiStepLSTM`/`ArimaModel`/`DummyModel`, ungenutzte Importe (`alpha_vantage`, `bs4`, `pmdarima`), leere Ordner unter `scripts/`, Import-Nebeneffekt in `core/logging_config.py`; `requirements.txt` bereinigt.
+- **Vorgehen:** Abhängigkeitsprüfung (kein Import der Altteile im neuen Code) → Liste zur Freigabe → Löschung nur nach Freigabe (Q6e, Q14).
+- **Tests:** vollständige Testsuite einschließlich `regression` und `slow` grün; beide Pipelines und Dashboard laufen.
+- **Abnahme:** keine Altteile mehr; MIGRATION_REPORT.md vorbereitet.
+- **Risiken:** übersehene Abhängigkeit → Abhängigkeitsprüfung per Suche und Testlauf.
 
 ## 6. Übergreifende Themen
-*(Runde 2, ausstehend)*
+
+### 6.1 Ablauf je AP
+1. Vor Beginn: Branch `013_FeatureIntegration`, `git status` sauber, relevanter Diff gesichtet (CLAUDE.md §6); Steckbrief und offene Fragen kurz bestätigen.
+2. Umsetzung nur im Umfang des Steckbriefs; neue Optimierungskandidaten oder fachliche Fragen vorher nennen (Regel 8, Regel 1).
+3. Tests nach Steckbrief; `pytest` grün (ohne `slow` nach jedem Schritt, mit `slow` am Ende des AP).
+4. Abnahme gegen die echte lokale Datenbank nach Q20l (P-04): Claude übergibt die Abnahme-Checkliste des AP (Befehle, schreibgeschützte Prüfabfragen mit Sollergebnis, M-Prüfpunkte). Der Nutzer führt Läufe, Abfragen und M-Tests aus und meldet die Ergebnisse. Claude wertet sie aus und behebt Fehler. Claude greift selbst nie auf `db/data.db`, Yahoo oder FMP zu.
+5. MIGRATION_STATUS.md fortschreiben (AP, F-IDs, ersetzte Altteile, Testergebnis, offene Punkte); Commit durch den Nutzer.
+
+### 6.2 Schemaänderungen und Neuaufbau
+- Neue Tabellen entstehen ohne Eingriff über `CREATE … IF NOT EXISTS`.
+- Geänderte bestehende Tabellen (AP 03 `assets`, AP 07 `price_features`/`return_features`) werden neu aufgebaut.
+- **E-10 Umfang des Neuaufbaus:** `run_maintenance.py reset-schema` erhält einen Umfang: `--derived` (nur abgeleitete Tabellen), `--raw` (Roh- und abgeleitete Tabellen sowie `assets`), `--all` (alles, auch Historie). Jeder Aufruf mit Rückfrage. Damit bleibt Historie (`stock_infos` ab AP 03, Modelltabellen ab AP 10/11) bei späteren Umbauten erhalten. AP 03 benötigt `--raw` (`assets` geändert; `stock_infos` entsteht erst in diesem AP), AP 07 `--derived`.
+- Nach einem Neuaufbau lädt der nächste Datenlauf alles neu. Die Werte können wegen rückwirkend angepasster `adj_close` von früheren Ständen abweichen; Regressionstests stützen sich deshalb nie auf die Datenbank, sondern auf `data/` und `features/`.
+
+### 6.3 Altcode bis AP 16
+- Altskripte bleiben unverändert im Arbeitsverzeichnis. Ab AP 01 sind sie wegen der neuen Konfiguration nicht mehr lauffähig; das schützt `data/` und `features/` zusätzlich vor dem Überschreiben.
+- Tests importieren keinen Altcode. Wo ein R-Test die Logik aus `main` braucht und die Referenzdateien nicht genügen (F-05.04 je Kombination, Altformeln in AP 08), wird die reine Funktion als **eingefrorene Kopie** unter `tests/regression/legacy/` abgelegt, mit Quellverweis (`main` @ `d9fe228`, Datei und Zeilen). Diese Kopien bleiben nach AP 16 als Testreferenz erhalten.
+
+### 6.4 Externe Dienste in Tests
+- Unit- und Integrationstests rufen weder Yahoo noch FMP auf. `FinanceAdapter` wird durch eine gefälschte Implementierung mit festen Antworten ersetzt (Fixture).
+- Prüfungen gegen die echten Dienste (z. B. `quoteType`, Regel-Ticker für FX) erfolgen einmalig bei der Umsetzung als Testabruf. Diesen führt der Nutzer aus (Q20l); Claude nennt den Befehl und wertet die Ausgabe aus. Das Ergebnis wird im Status dokumentiert.
+
+### 6.5 Dokumentation
+- MIGRATION_STATUS.md nach jedem AP (Abschnitt 4: AP, F-IDs, ersetzte Altteile, Status, Tests).
+- Nach Freigabe dieses Plans: Spalte „AP“ der Matrix einmalig füllen.
+- MIGRATION_REPORT.md nach AP 16 (CLAUDE.md §9).
+
+### 6.6 Gesamtrisiken
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Änderungen der Schnittstellen von yfinance/FMP | Versionen festgeschrieben (AP 01); Abruf gekapselt in `core/finance_adapter.py`; Fehler je Asset ohne Abbruch |
+| Nichtdeterminismus von TensorFlow | Seed je Konfiguration, Toleranzen, Marker `slow` (Q19g) |
+| Referenzdaten verändert oder verloren | Prüfsummen-Manifest, Sicherungskopie durch den Nutzer (Q20h) |
+| Umfang von AP 10/11 | Teilung nur nach Freigabe als Planänderung |
+| Historie geht bei Umbau verloren | gestufter Neuaufbau (E-10), `--all` nur mit Rückfrage |
 
 ## 7. Offene Punkte
 
@@ -231,3 +430,4 @@ Hinweise:
 | P-01 | ✅ entschieden → Q20j (Variante A, 2026-12-11) · Automatisch vergebene IDs und Portabilität (Q12) | Q12 verlangt, dass „beide Datenbanken die ID vergeben“, und verschiebt die DDL auf die Umsetzung. Es gibt keine gemeinsame DDL-Syntax: SQLite vergibt IDs über `INTEGER PRIMARY KEY`, Postgres braucht `GENERATED … AS IDENTITY` (in SQLite unbekannt). Betroffen: `assets`, `pipeline_runs`, `model_configs`, `model_versions`. Das Schema liegt heute als SQL-Dateien vor (`sql/schema/`). | (A) SQL-Dateien wie bisher mit `INTEGER PRIMARY KEY` (SQLite); die vier ID-Spalten werden in der Doku für den späteren Postgres-Wechsel als anzupassen markiert. Kein neues Muster, keine Mehrarbeit jetzt; Q12 sieht den Wechsel ohnehin als eigenes Vorhaben mit Neuaufbau. Alternativen: (B) Tabellen als SQLAlchemy-Metadaten statt SQL-Dateien (portabel, aber neues Muster, Views bleiben SQL); (C) zwei DDL-Sätze je Datenbank (doppelte Pflege). | Kap. 2, F-X.01 |
 | P-02 | ✅ entschieden → Q20k (Variante A, 2026-12-11) · Primärschlüssel von `forecasts` und wiederholte Läufe (Q7, Q7a) | Q7 legt den PK (`version_id`, `as_of_date`, `target_date`) fest; Q7a verlangt, dass alle Läufe erhalten bleiben, „auch bei mehreren Läufen am selben Tag“. Läuft die Forecast-Pipeline ohne neue Daten erneut, ist die aktive Version unverändert (kein Refit, Q19i), und die Prognose hätte denselben Schlüssel → Konflikt. Bei gleicher Version und gleichen Daten ist die Prognose identisch (Netz und Scaler fest, `predict` ohne Zufall). Mit `--force-refit` entsteht eine neue Version, also ein neuer Schlüssel. | PK bleibt wie Q7. Existiert für (`version_id`, `as_of_date`) bereits eine Prognose, wird keine neue erzeugt (`ON CONFLICT DO NOTHING`, protokolliert). Begründung: Ein zweiter Eintrag wäre eine identische Kopie; „nichts wird überschrieben“ (Q7a) bleibt gewahrt. Alternative: `created_at` in den PK (speichert identische Duplikate; alle Abfragen müssen dann deduplizieren). | Kap. 2, F-07.09 |
 | P-03 | ✅ entschieden → Q20i (Variante A, 2026-12-11) · Bezugszeitraum der MA-Strategie im Dashboard (Rückfrage zu F-05.06) | Optimierte Fenster sind gegenüber dem Dashboard statisch (`main` und Q4/Q4c). F-12.11 ließ offen, über welchen Zeitraum Position und kumulierte Renditen berechnet werden; `main` rechnet über die gesamte Historie und schneidet nur zu, die Outperformance gilt für den Optimierungszeitraum. | A: wie `main`; Outperformance mit Optimierungszeitraum beschriftet. Verworfen: B (Neubewertung im Reglerzeitraum), C (Neuoptimierung im Dashboard). | F-12.11, AP 15 |
+| P-04 | ✅ entschieden → Q20l (Variante A, 2026-12-11; Claude: Tests und Abnahme-Checkliste, Nutzer: Läufe, Prüfabfragen und M-Tests) · Abnahme gegen die echte lokale Datenbank (CLAUDE.md §7) | Jedes AP hat als Abnahme „Datenpipeline läuft“ (Regel 6). Das schreibt in `db/data.db` und ruft Yahoo/FMP mit dem API-Key aus der `.env` auf. CLAUDE.md §7: kein Zugriff auf produktive Datenbanken oder Dienste ohne ausdrückliche Freigabe; `.env` wird von Claude nie gelesen (das Laden über `load_dotenv()` im Prozess ist davon zu unterscheiden). | (A) Der Nutzer führt die Abnahmeläufe selbst aus (`run_pipeline.py`, ab AP 11 `run_forecast_pipeline.py`, ggf. `run_maintenance.py`) und meldet das Ergebnis; Claude nennt je AP die Befehle und die zu prüfenden Punkte. Alternativen: (B) Claude führt die Läufe aus, mit Freigabe je Lauf; (C) Claude führt sie aus, mit einer einmaligen Freigabe für die Dauer der Migration (ausgenommen `reset-schema --all` und Löschungen). | Kap. 6.1, alle APs |

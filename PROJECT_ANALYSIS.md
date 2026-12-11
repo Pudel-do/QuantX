@@ -944,5 +944,14 @@ Alle Punkte sind im Code verifiziert [V]; die fachliche Auswirkung ist, wo verme
      - Keine fachliche Abweichung von `main` (dort keine Persistenz). Test: I, ein zweiter Lauf ohne neue Daten erzeugt keine neuen Zeilen und protokolliert das.
      - Verworfen: B (`created_at` im PK; identische Duplikate, jede Abfrage müsste deduplizieren); C (Überschreiben; widerspricht 7a).
      - 🏛️ **Langfristige Auswirkung (gering):** `forecasts` enthält je Version und Stichtag genau eine Prognose.
+   - **20l – Abnahme gegen die echte lokale Datenbank (MIGRATION_PLAN P-04, 2026-12-11):**
+     - **Ausgangslage [V]:** Die Abnahme jedes AP verlangt einen Lauf der Pipelines (Regel 6). Dieser schreibt in `db/data.db` und ruft Yahoo/FMP mit dem API-Key aus der `.env` auf. CLAUDE.md §7 verbietet Claude den Zugriff auf produktive Datenbanken und Dienste ohne ausdrückliche Freigabe.
+     - **Entscheidung – Variante A, Aufgabenteilung:**
+       - **Claude:** Umsetzung; alle automatisierten Tests (`pytest` mit U/I/R, inkl. `slow`). Diese laufen auf der temporären Test-Datenbank, mit gefälschtem `FinanceAdapter` und lesend gegen die Referenzdateien in `data/` und `features/` (20h); sie berühren weder `db/data.db` noch Yahoo/FMP. Je AP liefert Claude eine **Abnahme-Checkliste**: Befehle für die Läufe, schreibgeschützte Prüfabfragen auf `db/data.db` mit Sollergebnis und die manuellen Prüfpunkte im Dashboard (M-Tests).
+       - **Nutzer:** führt die Läufe (`run_pipeline.py`, ab AP 11 `run_forecast_pipeline.py`, ggf. `run_maintenance.py`), die Prüfabfragen und die M-Tests im Dashboard aus und meldet Ausgaben und Auffälligkeiten.
+       - **Claude:** wertet die gemeldeten Ergebnisse aus, behebt Fehler und schreibt MIGRATION_STATUS fort.
+       - Auch die einmaligen Testabrufe gegen die echten Dienste (MIGRATION_PLAN 6.4) führt der Nutzer aus.
+     - Verworfen: B (Claude führt die Läufe mit Freigabe je Lauf aus); C (Claude führt sie mit einmaliger Freigabe aus).
+     - 🏛️ **Langfristige Auswirkung (gering):** Claude greift während der Migration nie auf `db/data.db` oder die externen Dienste zu.
    - **Status:** nur festgehalten, für eine spätere Implementierung vorgesehen; noch nichts umgesetzt.
    - 🏛️ **Langfristige Auswirkung (gesamt, gering bis mittel):** Portfolio-Berechnung auf einer konsistenten Renditebasis mit geprüften Gewichten (A-23, A-25), zukünftige Portfoliorendite aus persistierten Prognosen (A-24); einheitliches Tabellen-Styling und zeitzonenneutrale Regler; versionierte, geprüfte Konfiguration und eine von den echten Daten isolierte Test-Infrastruktur.

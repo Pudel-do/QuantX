@@ -16,6 +16,18 @@ Diese Dateien in dieser Reihenfolge lesen:
 | 4 | `FUNCTION_MATRIX.md` | vollständig (Kap. 0 = Regeln und Vorgehen) | Matrix und bisheriger Stand |
 | 5 | `PROJECT_ANALYSIS.md` | **nur gezielt**: §10 (Entscheidungen der Q-Nummern des aktuellen Blocks), §4/§5 (Ist-Stand der betroffenen Bereiche), §9 (Befunde) | Entscheidungen und Belege |
 
+**Ab Phase 5 (Umsetzung) gilt stattdessen diese Liste.** Ein AP wird gezielt gelesen, nicht das gesamte Dokument:
+
+| # | Datei | Umfang | Zweck |
+|---|---|---|---|
+| 1 | `CLAUDE.md` | vollständig | Projektregeln |
+| 2 | `PROJECT_OVERVIEW.md` | vollständig | fachlicher Überblick |
+| 3 | `MIGRATION_STATUS.md` | vollständig | aktuelles AP, Stand, offene Punkte, nächster Schritt |
+| 4 | `MIGRATION_PLAN.md` | Kap. 0 (Regeln), Kap. 1 (Modulschnitt), Kap. 5 (**Steckbrief des aktuellen AP**), Kap. 6 (Ablauf, Tests, Abnahme); Kap. 2/3 nur die Tabellen bzw. Konfigurationsteile, die das AP anlegt oder ändert | Umfang, Dateien, Tests, Abnahme |
+| 5 | `FUNCTION_MATRIX.md` | Kap. 0 (Legende), die Zeilen des AP (Suche nach `\| AP xx \|`), die dort genannten A-Einträge aus Kap. 3, die Altteile des AP aus Kap. 4 | Zielbild je Funktion, Abweichungen und ihre Tests |
+| 6 | `PROJECT_ANALYSIS.md` | **nur** die Q-Nummern aus der Spalte „Basis“ der AP-Zeilen (§10), bei Bedarf §4/§5/§9 zu den betroffenen Bereichen | Entscheidungen und Belege |
+| 7 | Quellcode | die im Steckbrief genannten Dateien in `013`; Altlogik aus `main` nur per `git show main:<Pfad>` | Ist-Stand vor der Änderung |
+
 PROJECT_ANALYSIS.md ist zu groß für einen einzigen Lesevorgang. Sie wird abschnittsweise gelesen (z. B. per Suche nach `Q5`, `### 4.4`).
 Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwechsel.
 
@@ -27,9 +39,9 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 |---|---|---|---|
 | 1 | Analyse beider Branches | ✅ abgeschlossen | `PROJECT_ANALYSIS.md` (Q1–Q17 beantwortet; Q18/Q19 aus der Funktionsmatrix ergänzt) |
 | 2 | Funktionsmatrix | ✅ abgeschlossen (2026-12-11) | `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben, K-01 bis K-23 entschieden) |
-| 3 | Migrationsplan | 🔄 in Arbeit (ab 2026-12-11) | `MIGRATION_PLAN.md` (Gerüst und Kap. 0 angelegt) |
-| 4 | Freigabe des Plans | ⏳ offen | – |
-| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | ⏳ offen | siehe Abschnitt 4 |
+| 3 | Migrationsplan | ✅ abgeschlossen (2026-12-11) | `MIGRATION_PLAN.md` (Kap. 0–7, 16 APs, E-01 bis E-10, P-01 bis P-04 entschieden) |
+| 4 | Freigabe des Plans | ✅ freigegeben (2026-12-11) | Spalte „AP“ der Matrix gefüllt; AP-Tabelle in Abschnitt 4 |
+| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | ⏳ bereit, Start mit AP 01 nach Freigabe | siehe Abschnitt 4 |
 | 9 | Abschlussbericht | ⏳ offen | `MIGRATION_REPORT.md` |
 
 ---
@@ -54,15 +66,37 @@ Regeln, Spalten, Blockeinteilung und Vorgehen: `FUNCTION_MATRIX.md` Kap. 0.
 
 **Runde 1 – Entwurf (2026-12-11):** MIGRATION_PLAN Kap. 1 (Modulschnitt, E-01 bis E-04, E-08), Kap. 2 (Zielschema mit 13 Tabellen und 6 Views, E-05, E-09), Kap. 3 (Konfigurationsaufbau, E-06, E-07), Kap. 4 (16 APs; alle 105 Zeilen genau einmal zugeordnet, keine Vorwärtsabhängigkeit, per Skript geprüft). Offene Punkte P-01 (ID-Vergabe und Portabilität) und P-02 (Primärschlüssel `forecasts` bei wiederholten Läufen). Korrektur in der Matrix: Schrittfolge in F-X.03 nach Q18h (FX nach den rohen Fundamentaldaten). **P-03 ✅ (Q20i, 2026-12-11):** MA-Strategie im Dashboard wie `main` (Fenster statisch, Berechnung über die gesamte Historie, nur Zuschnitt; Outperformance mit Optimierungszeitraum beschriftet); F-12.11 präzisiert. Tabelle `fundamentals_eur` in `fundamentals` umbenannt (Nutzer), Tabellennamen D-07 bis D-09 in der Matrix eingetragen; Tuning-Ergebnisse: nur beste Kombination wie Q19e (bestätigt). **P-01 ✅ (Q20j, 2026-12-11):** `INTEGER PRIMARY KEY` mit Markierung für einen Postgres-Wechsel. **P-02 ✅ (Q20k, 2026-12-11):** PK von `forecasts` wie Q7, Wiederholung ohne neue Daten erzeugt keine Kopie (`ON CONFLICT DO NOTHING`); F-07.09 präzisiert. Alle offenen Punkte P-01 bis P-03 entschieden.
 
-**Nächster Schritt:** Freigabe von Runde 1 (Kap. 1–4 mit E-01 bis E-09) durch den Nutzer; danach Runde 2 (Steckbriefe, übergreifende Themen). Hinweis an den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts empfohlen (Q20h (d)). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
+**Runde 1 ✅ freigegeben (2026-12-11):** Kap. 0–4 mit E-01 bis E-09, P-01 bis P-03.
+
+**Runde 2 – Entwurf (2026-12-11):** MIGRATION_PLAN Kap. 5 (16 Steckbriefe mit F-IDs, ersetzten Altteilen aus Matrix Kap. 4, Dateien, Optimierungen nach Regel 8, Tests aus Kap. 3, Abnahme, Risiken, Größe), Kap. 6 (Ablauf je AP, gestufter Neuaufbau E-10, Altcode und eingefrorene Referenzfunktionen, externe Dienste in Tests, Dokumentation, Gesamtrisiken). Offener Punkt P-04 (Abnahmeläufe gegen `db/data.db`). **P-04 ✅ (Q20l, 2026-12-11):** Variante A. Claude setzt um, führt alle automatisierten Tests aus (Test-DB, Fakes, Referenzdateien) und liefert je AP eine Abnahme-Checkliste. Der Nutzer führt die Pipeline-Läufe, die schreibgeschützten Prüfabfragen auf `db/data.db`, die M-Tests im Dashboard und die einmaligen Testabrufe gegen Yahoo/FMP aus. Claude wertet die gemeldeten Ergebnisse aus.
+
+**Runde 2 ✅ und Gesamtplan ✅ freigegeben (2026-12-11).** Spalte „AP“ der Matrix per Skript gefüllt (105 Zeilen, jede genau einem AP zugeordnet, keine Vorwärtsabhängigkeit). AP-Tabelle in Abschnitt 4 angelegt. Korrektur im Plan: Regel 4 verweist auf AP 16 (Altcode-Bereinigung) statt AP 15.
+
+**Nächster Schritt:** Neue Sitzung, Einstieg nach Abschnitt 1 (Liste ab Phase 5). Vorbereitung von AP 01: Branch und `git status` prüfen, Steckbrief AP 01 mit Dateien, Optimierungen und offenen Fragen vorstellen, **Freigabe zum Start abwarten**. Vor AP 01 durch den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts (Q20h (d)). Vor AP 12 zu entscheiden: Anzeige des Datenstands (F-12.16, Q9a). Hinweis an den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts empfohlen (Q20h (d)). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
 
 ---
 
 ## 4. Arbeitspakete
 
-Noch keine. Wird nach Freigabe des Migrationsplans gefüllt.
-Jedes Arbeitspaket vermerkt, welche Funktions-IDs es umsetzt und **welche Altteile es ersetzt** (Q14; Checkliste für die Altcode-Bereinigung, vgl. FUNCTION_MATRIX Kap. 4).
+Schnitt und Reihenfolge nach MIGRATION_PLAN Kap. 4, Einzelheiten im Steckbrief (Kap. 5). Jedes Arbeitspaket vermerkt, welche Funktions-IDs es umsetzt und **welche Altteile es ersetzt** (Q14; Checkliste für die Altcode-Bereinigung in AP 16, vgl. FUNCTION_MATRIX Kap. 4). Altteile werden funktional abgelöst und erst in AP 16 gelöscht.
 
-| AP | Titel | Funktions-IDs | Ersetzte Altteile | Status | Tests |
+Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer offen (Q20l) · ✅ abgenommen
+
+| AP | Titel | Funktions-IDs | Ersetzte Altteile (Kurzform, vollständig im Steckbrief) | Status | Tests / Abnahme |
 |---|---|---|---|---|---|
-| – | – | – | – | – | – |
+| 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ⏳ | – |
+| 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ⏳ | – |
+| 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ⏳ | – |
+| 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ⏳ | – |
+| 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ⏳ | – |
+| 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ⏳ | – |
+| 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ⏳ | – |
+| 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ⏳ | – |
+| 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ⏳ | – |
+| 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ⏳ | – |
+| 11 | Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung | F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Tuning/Refit in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (nur nach Freigabe) | ⏳ | – |
+| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ⏳ | – |
+| 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
+| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
+| 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
+| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
