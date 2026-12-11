@@ -27,7 +27,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 |---|---|---|---|
 | 1 | Analyse beider Branches | ✅ abgeschlossen | `PROJECT_ANALYSIS.md` (Q1–Q17 beantwortet; Q18/Q19 aus der Funktionsmatrix ergänzt) |
 | 2 | Funktionsmatrix | ✅ abgeschlossen (2026-12-11) | `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben, K-01 bis K-23 entschieden) |
-| 3 | Migrationsplan | ⏳ als Nächstes | `MIGRATION_PLAN.md` |
+| 3 | Migrationsplan | 🔄 in Arbeit (ab 2026-12-11) | `MIGRATION_PLAN.md` (Gerüst und Kap. 0 angelegt) |
 | 4 | Freigabe des Plans | ⏳ offen | – |
 | 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | ⏳ offen | siehe Abschnitt 4 |
 | 9 | Abschlussbericht | ⏳ offen | `MIGRATION_REPORT.md` |
@@ -50,7 +50,9 @@ Regeln, Spalten, Blockeinteilung und Vorgehen: `FUNCTION_MATRIX.md` Kap. 0.
 | Offene Punkte Block B (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-08 bis K-15 → PROJECT_ANALYSIS §10, Q19a–Q19h; neue Abweichungen A-15 bis A-18; K-12 abweichend von der Empfehlung mit eigener Forecast-Pipeline (Q19e), ergänzt um Erst-Training und Pipeline-Optionen |
 | Offene Punkte Block A (Kap. 5) | – | ✅ entschieden (2026-12-08) | K-01 bis K-07 → PROJECT_ANALYSIS §10, Q18a–Q18g; Nachtrag aus dem Review: FX-Kurse (Q18h, F-02.02), Klarstellung D-04/D-05; daraus neue Abweichungen A-06 bis A-10. K-07 ist neu aus K-04 entstanden |
 
-**Nächster Schritt:** Phase 3 (MIGRATION_PLAN.md): Vorgehen zur Erstellung des Plans abstimmen, dann Plan erstellen. Hinweis an den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts empfohlen (Q20h (d)). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
+**Phase 3 – Vorgehen (freigegeben 2026-12-11):** sechs Schritte und zwei Review-Runden nach MIGRATION_PLAN Kap. 0.3; etwa 15 APs; nach jedem AP laufen Datenpipeline und Tests, das Dashboard darf zwischen AP 02 und AP 12 eingeschränkt sein.
+
+**Nächster Schritt:** Runde 1 des Migrationsplans: Modulschnitt (Kap. 1), Zielschema (Kap. 2), Konfigurationsaufbau (Kap. 3), AP-Schnitt (Kap. 4); danach Review durch den Nutzer. Hinweis an den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts empfohlen (Q20h (d)). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
 
 ---
 
