@@ -92,7 +92,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 |---|---|---|---|---|---|
 | 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ✅ | `pytest` 101 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `5b46489`) |
 | 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ✅ | `pytest` 120 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `9fbbf9d`) |
-| 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | 🧪 | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); Abnahme durch den Nutzer offen (Abschnitt 5) |
+| 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ✅ | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); vom Nutzer abgenommen 2026-12-12 (Commit `4cdba6b`) |
 | 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ⏳ | – |
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ⏳ | – |
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ⏳ | – |
@@ -192,7 +192,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Nächster Schritt:** AP 03 (siehe unten).
 
-### AP 03 – Assets, Stammdaten, Stock-Infos · 🧪 umgesetzt 2026-12-12, Abnahme durch den Nutzer offen
+### AP 03 – Assets, Stammdaten, Stock-Infos · ✅ abgenommen 2026-12-12 (Commit `4cdba6b`)
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-12):**
 1. Ein neuer Ticker ohne verwertbares `.info` (Fehler oder fast leere Antwort ohne Namen und `quoteType`) wird nicht angelegt, nur protokolliert, und im nächsten Lauf erneut versucht. Bei einem bestehenden Asset bleiben Stammdaten und Stock-Infos unverändert, der Lauf geht weiter (Q17e).
@@ -236,4 +236,13 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 5. `SELECT a.ticker, s.as_of_date, s.measure, s.value FROM stock_infos s JOIN assets a USING (asset_id);` → `trailingPE`/`forwardPE` für NFLX und MSFT, für IWDA.L nur `trailingPE`; Stichtag = heutiges UTC-Datum.
 6. `.venv/Scripts/python.exe app.py` → Market-Sektion zeigt die Kurznamen (Übergang, Entscheidung 6).
 
-**Nächster Schritt:** Abnahme AP 03 durch den Nutzer, Commit durch den Nutzer, danach Vorbereitung von AP 04.
+**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `4cdba6b` durch den Nutzer.
+
+**Hinweis aus der Abnahme – Slider-Fehler durch doppelte Dashboard-Instanz (2026-12-12, geklärt):**
+- Beim Verschieben des Zeitraum-Sliders kam sofort `sqlite3.OperationalError: no such column: a.name`, mit der **alten** Abfrage (`a.name`, `a.active_flag`).
+- Ursache: Auf Port 8050 liefen zwei Instanzen von `app.py`. Eine war vor der AP-03-Änderung gestartet und hatte noch den alten Code im Speicher. Windows ließ beide Prozesse am selben Port lauschen und verteilte die Anfragen. Der Seitenaufbau traf die neue Instanz (Namen korrekt), der Slider-Callback die alte. Diese fand nach `reset-schema --all` die Spalte `assets.name` nicht mehr.
+- Kein Fehler im Code: Quellcode, Commit und `.pyc` enthalten nur die neue Abfrage. Adapter und echter Dash-Callback laufen mit synthetischen Daten auch mit verschobenem Slider fehlerfrei. Nach dem Beenden der alten Instanz funktionierte der Slider.
+- **Regel für die Abnahmen:** Vor jedem Start von `app.py` die vorherige Instanz beenden (Terminal schließen; Strg+C reicht wegen des Server-Threads eventuell nicht), besonders nach einem Neuaufbau des Schemas. Prüfen mit `netstat -ano | findstr :8050`; nur ein Prozess darf lauschen.
+- **Vorgemerkt für AP 12** (Dashboard-Grundgerüst, `app.py`): beim Start prüfen, ob Port 8050 schon belegt ist, und dann mit Hinweis abbrechen. Das ist eine technische Ergänzung und wird bei der Vorbereitung von AP 12 bestätigt.
+
+**Nächster Schritt:** Neue Sitzung, Einstieg nach Abschnitt 1 (Liste ab Phase 5). AP 04 vorbereiten (Steckbrief, offene Fragen), Freigabe abwarten. Für AP 04/06 zu beachten: IWDA.L notiert laut Testabruf in `USD`.
