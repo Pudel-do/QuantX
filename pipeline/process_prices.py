@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 import datetime as dt
 from core.finance_adapter import FinanceAdapter
-from core.asset_adapter import AssetRepository
+from db.repositories.assets import AssetRepository
 from misc.schema_utils import *
 from misc.utils import *
 

@@ -15,7 +15,7 @@ class FakeFinanceAdapter:
         self.tick = tick
 
     def get_stock_infos(self):
-        return {"longName": f"{self.tick} long", "shortName": f"{self.tick} short", "currency": "EUR"}
+        return {"longName": f"{self.tick} long", "shortName": f"{self.tick} short", "currency": "EUR", "quoteType": "ETF"}
 
 
 @pytest.fixture
@@ -29,10 +29,10 @@ def settings_two_tickers(template_params, constants):
 
 
 def test_ingest_assets_uses_settings(test_db, settings_two_tickers, monkeypatch):
-    import core.asset_adapter
+    import pipeline.ingest_assets
     from pipeline import ingest_assets
 
-    monkeypatch.setattr(core.asset_adapter, "FinanceAdapter", FakeFinanceAdapter)
+    monkeypatch.setattr(pipeline.ingest_assets, "FinanceAdapter", FakeFinanceAdapter)
     ingest_assets.run(settings_two_tickers)
 
     with test_db.connect() as conn:

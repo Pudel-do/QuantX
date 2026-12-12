@@ -3,7 +3,7 @@ import logging
 import pandas as pd
 
 from core.finance_adapter import FinanceAdapter
-from core.asset_adapter import AssetRepository
+from db.repositories.assets import AssetRepository
 from misc.schema_utils import upsert
 
 log = logging.getLogger(__name__)
@@ -42,12 +42,9 @@ def to_raw_prices(prices, asset_id):
 
 def run(settings):
     start = settings.data.base_start.isoformat()
-    repo = AssetRepository()
-    asset_ids = repo.get_ticker_id(pd.DataFrame({"ticker": repo.get_tickers()}))
-
-    for ticker, asset_id in zip(asset_ids["ticker"], asset_ids["asset_id"]):
+    for ticker, asset_id in AssetRepository().get_ticker_ids().items():
         prices = fetch_prices(ticker, start)
         if prices is None:
             continue
-        n = upsert("raw_prices", RAW_PRICE_KEYS, to_raw_prices(prices, int(asset_id)))
+        n = upsert("raw_prices", RAW_PRICE_KEYS, to_raw_prices(prices, asset_id))
         log.info(f"Upserted {n} raw prices for {ticker}")

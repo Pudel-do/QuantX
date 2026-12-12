@@ -97,12 +97,11 @@ class DashboardAdapter:
         start, end = self.slider_to_dates(slider)
  
         query = """
-        SELECT a.name, r.date, r.return
+        SELECT COALESCE(a.short_name, a.long_name, a.ticker) AS name, r.date, r.return
         FROM return_features as r
         JOIN assets as a
         ON r.asset_id = a.asset_id
-        WHERE a.active_flag = 1
-        AND a.benchmark_flag = 0
+        WHERE a.benchmark_flag = false
         AND r.date >= :start
         AND r.date <= :end
         """

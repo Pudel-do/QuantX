@@ -91,8 +91,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | AP | Titel | Funktions-IDs | Ersetzte Altteile (Kurzform, vollständig im Steckbrief) | Status | Tests / Abnahme |
 |---|---|---|---|---|---|
 | 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ✅ | `pytest` 101 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `5b46489`) |
-| 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | 🧪 | `pytest` 120 grün (2026-12-12); Abnahme durch den Nutzer offen (Abschnitt 5) |
-| 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ⏳ | – |
+| 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ✅ | `pytest` 120 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `9fbbf9d`) |
+| 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | 🧪 | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); Abnahme durch den Nutzer offen (Abschnitt 5) |
 | 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ⏳ | – |
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ⏳ | – |
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ⏳ | – |
@@ -150,7 +150,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Nächster Schritt:** AP 02 (siehe unten).
 
-### AP 02 – Upsert, Laufprotokoll, Orchestrierung · 🧪 umgesetzt 2026-12-12, Abnahme durch den Nutzer offen
+### AP 02 – Upsert, Laufprotokoll, Orchestrierung · ✅ abgenommen 2026-12-12 (Commit `9fbbf9d`)
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-12):**
 1. Fehlerbehandlung je Asset (Q17e): Nur der Abruf aus externen Quellen wird je Asset abgefangen; dann wird protokolliert und das Asset übersprungen. Leere Rohdaten in `process_prices` ergeben eine Warnung und das Asset wird übersprungen. Fehler in Berechnung oder Schreiben lassen den Schritt fehlschlagen und setzen den Lauf auf `failed`.
@@ -188,4 +188,52 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 6. `SELECT asset_id, COUNT(*) FROM price_features GROUP BY asset_id;` entspricht `SELECT asset_id, COUNT(*) FROM raw_prices GROUP BY asset_id;` (je Asset gleiche Zeilenzahl, keine veralteten Zeilen).
 7. `.venv/Scripts/python.exe app.py` → Dashboard startet wie bisher.
 
-**Nächster Schritt:** Abnahme AP 02 durch den Nutzer, Commit durch den Nutzer, danach Vorbereitung von AP 03.
+**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `9fbbf9d` durch den Nutzer.
+
+**Nächster Schritt:** AP 03 (siehe unten).
+
+### AP 03 – Assets, Stammdaten, Stock-Infos · 🧪 umgesetzt 2026-12-12, Abnahme durch den Nutzer offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-12):**
+1. Ein neuer Ticker ohne verwertbares `.info` (Fehler oder fast leere Antwort ohne Namen und `quoteType`) wird nicht angelegt, nur protokolliert, und im nächsten Lauf erneut versucht. Bei einem bestehenden Asset bleiben Stammdaten und Stock-Infos unverändert, der Lauf geht weiter (Q17e).
+2. Ein fehlendes Einzelfeld überschreibt den gespeicherten Stammdatenwert nicht (`COALESCE`).
+3. `as_of_date` der Stock-Infos = aktuelles UTC-Datum zum Zeitpunkt des Schritts (≈ Laufbeginn).
+4. Ein nicht-numerischer, fehlender oder NaN-Wert ergibt keine Zeile und einen Logeintrag (A-02).
+5. `core/asset_adapter.py` wird in AP 03 gelöscht (Code aus `013`, ersetzt durch `db/repositories/assets.py`).
+6. Übergang im Dashboard: `core/dashboard_adapter.py` liest `COALESCE(short_name, long_name, ticker) AS name` und filtert nur `benchmark_flag = false`. Die endgültige Lösung kommt in AP 12.
+7. Ticker werden mit `.upper().strip()` vereinheitlicht (Liste, Benchmark, Prognose-Liste).
+
+**Geänderte und neue Dateien:**
+- `sql/schema/01_assets.sql`: − `name`, − `active_flag`, + `quote_type`, + `forecast_flag`; ID mit Markierung nach Q20j.
+- neu `sql/schema/06_stock_infos.sql`: PK (`asset_id`, `as_of_date`, `measure`), `value REAL NOT NULL` (sichert Entscheidung 4 im Schema ab).
+- `db/init_tables.py`: `stock_infos` in `HISTORY_TABLES`. Bei `--all` werden Historientabellen vor den Rohtabellen gelöscht, wegen der Fremdschlüssel auf `assets`.
+- neu `db/repositories/assets.py` (`get_ids`, `get_tickers`, `get_ticker_ids`, `upsert_master_data`, `set_benchmark` per `=`, `set_forecast_flags` ohne Benchmark) und `db/repositories/stock_infos.py`.
+- `pipeline/ingest_assets.py` neu geschrieben: alle Assets ∪ neue Ticker; ein `.info` je Asset; Stammdaten-Upsert; Flags; Stock-Infos.
+- `pipeline/ingest_raw_prices.py`, `pipeline/process_prices.py`: neues Repository.
+- `core/dashboard_adapter.py`: Übergangsabfrage (Entscheidung 6).
+- gelöscht: `core/asset_adapter.py`.
+- Tests: neu `tests/integration/test_ingest_assets.py`; der gefälschte `FinanceAdapter` in `test_data_pipeline.py` und `test_pipeline_settings.py` wird jetzt in `pipeline.ingest_assets` eingesetzt.
+
+**Ersetzte Altteile:** `GetAndProcessData.get_stock_infos` (funktional ersetzt, Löschung in AP 16). `FinanceAdapter.get_company_name` (funktional ersetzt durch `short_name` in `assets`; Löschung in AP 16, weil `Visualization.py` es noch nutzt). `FinanceAdapter.get_stock_infos` bleibt unverändert als Lieferant des einen `.info`. `AssetRepository` ist nach `db/repositories/assets.py` umgezogen, `active_flag` entfällt.
+
+**Hinweis:** `FinanceAdapter.get_trade_data` ruft für die Währung noch ein zweites `.info` je Asset auf. Dieser Aufruf entfällt mit AP 04 (Rohpreise in Originalwährung).
+
+**Tests (2026-12-12):** `pytest` → 138 bestanden (18 neu).
+- U/I (gezählter Fake, Test-Ticker): Stammdaten und Flags; `.info` genau einmal je Asset und Lauf; die Liste fügt nur hinzu und ein entfernter Ticker wird weiter aktualisiert; geänderter `shortName` wird übernommen; fehlendes Feld behält den gespeicherten Wert; Ticker werden vereinheitlicht.
+- Ein neuer Ticker ohne `.info` (Fehler oder fast leer) wird nicht angelegt; ein bestehendes Asset behält bei einem Abruffehler seine Daten.
+- `benchmark_flag` per `=` (Ticker `AB_C` gegen `ABXC`); Wechsel der Benchmark; `forecast_flag` nur aus der Liste, nie für die Benchmark, leere Liste möglich.
+- Stock-Infos im Langformat; fehlende, nicht-numerische und NaN-Werte ergeben keine Zeile; Historie über zwei Tage; zweiter Lauf am selben Tag erzeugt keine Kopie; Standard-Stichtag ist das UTC-Datum.
+
+**P-05 ✅ entschieden → Q20n (Variante A, 2026-12-12):** `--raw` lässt `assets` stehen (stabile `asset_id` für die Historie), `assets` wird nur mit `--all` gelöscht. Strukturänderungen an `assets` und Historientabellen nur per Migrationsschritt (MIGRATION_PLAN 6.2). Umgesetzt: `MASTER_TABLES` in `db/init_tables.py`, Löschreihenfolge bei `--all` Historie → Roh → `assets`, Hilfetext in `run_maintenance.py`, Tests in `tests/integration/test_schema.py`. `pytest` → 140 bestanden.
+
+**Testabruf Yahoo (Nutzer, 2026-12-12):** `quoteType` vorhanden: MSFT `EQUITY`, IWDA.L `ETF` → Risiko aus dem Steckbrief ausgeräumt. IWDA.L hat die Währung `USD` (relevant für AP 04/06) und kein `forwardPE` (→ keine Zeile in `stock_infos`, A-02).
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 140 bestanden.
+2. `.venv/Scripts/python.exe run_maintenance.py reset-schema --all`, Bestätigung `all`. Einmalig wegen der Strukturänderung an `assets` (Q20n); es gehen nur die Testläufe in `pipeline_runs` verloren, `stock_infos` existiert noch nicht.
+3. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`; Log „Assets updated: 3 of 3; stock info values: …“.
+4. `SELECT ticker, long_name, short_name, currency, quote_type, benchmark_flag, forecast_flag FROM assets;` → NFLX, MSFT, IWDA.L mit Namen; `quote_type` EQUITY/ETF; nur IWDA.L mit `benchmark_flag = 1`; `forecast_flag = 1` für NFLX und MSFT.
+5. `SELECT a.ticker, s.as_of_date, s.measure, s.value FROM stock_infos s JOIN assets a USING (asset_id);` → `trailingPE`/`forwardPE` für NFLX und MSFT, für IWDA.L nur `trailingPE`; Stichtag = heutiges UTC-Datum.
+6. `.venv/Scripts/python.exe app.py` → Market-Sektion zeigt die Kurznamen (Übergang, Entscheidung 6).
+
+**Nächster Schritt:** Abnahme AP 03 durch den Nutzer, Commit durch den Nutzer, danach Vorbereitung von AP 04.

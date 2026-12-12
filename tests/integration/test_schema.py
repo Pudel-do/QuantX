@@ -48,16 +48,18 @@ def test_missing_sql_dir_is_skipped(test_db, tmp_path):
 
 
 def test_every_registered_table_exists_in_schema(test_db):
-    registered = set(init_tables.DERIVED_TABLES + init_tables.RAW_TABLES + init_tables.HISTORY_TABLES)
+    registered = set(init_tables.DERIVED_TABLES + init_tables.RAW_TABLES
+                     + init_tables.MASTER_TABLES + init_tables.HISTORY_TABLES)
     assert registered == set(list_tables())
 
 
 def test_tables_for_scope_order():
-    existing = ["assets", "raw_prices", "price_features", "return_features", "extra"]
+    existing = ["assets", "raw_prices", "price_features", "return_features", "stock_infos", "extra"]
     assert init_tables.tables_for_scope("derived", existing) == ["price_features", "return_features"]
     assert init_tables.tables_for_scope("raw", existing) == [
-        "price_features", "return_features", "raw_prices", "assets"]
-    assert init_tables.tables_for_scope("all", existing)[-1] == "extra"
+        "price_features", "return_features", "raw_prices"]
+    assert init_tables.tables_for_scope("all", existing) == [
+        "price_features", "return_features", "stock_infos", "raw_prices", "assets", "extra"]
     with pytest.raises(ValueError):
         init_tables.tables_for_scope("everything", existing)
 
@@ -73,8 +75,33 @@ def test_reset_derived_keeps_raw_and_assets(filled_db):
     assert "v_test" not in list_views()  # Views werden immer neu angelegt
 
 
-def test_reset_raw_clears_assets(filled_db):
+def test_reset_raw_keeps_assets(filled_db):
+    # asset_id bleibt stabil, damit Historie nicht auf falsche Assets zeigt (Q20n, P-05)
+    dropped = init_tables.reset_schema("raw")
+    assert "assets" not in dropped
+    assert _count(filled_db, "assets") == 1
+    for table in ["raw_prices", "price_features", "return_features"]:
+        assert _count(filled_db, table) == 0, table
+
+
+def test_reset_raw_keeps_history_consistent(filled_db):
+    with filled_db.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO stock_infos (asset_id, as_of_date, measure, value) "
+            "VALUES (1, '2026-12-12', 'trailingPE', 20.0)"
+        ))
     init_tables.reset_schema("raw")
+    with filled_db.connect() as conn:
+        ticker = conn.execute(text(
+            "SELECT a.ticker FROM stock_infos s JOIN assets a USING (asset_id)"
+        )).scalar_one()
+    assert ticker == "4GLD.DE"
+
+
+def test_reset_all_drops_assets_after_history(filled_db):
+    dropped = init_tables.reset_schema("all")
+    assert dropped.index("stock_infos") < dropped.index("assets")
+    assert dropped.index("pipeline_runs") < dropped.index("assets")
     for table in EXPECTED_TABLES:
         assert _count(filled_db, table) == 0, table
 

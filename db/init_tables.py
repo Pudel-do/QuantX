@@ -26,9 +26,15 @@ DERIVED_TABLES: tuple[str, ...] = (
 )
 RAW_TABLES: tuple[str, ...] = (
     "raw_prices",
-    "assets",  # Stammdaten; gehört zum Umfang --raw (E-10)
+)
+# Stammdaten: `asset_id` ist Bezugspunkt aller Historientabellen und wird daher
+# nur mit --all gelöscht (Q20n, P-05). Strukturänderungen an `assets` erfolgen
+# per Migrationsschritt, der `asset_id` erhält.
+MASTER_TABLES: tuple[str, ...] = (
+    "assets",
 )
 HISTORY_TABLES: tuple[str, ...] = (
+    "stock_infos",
     "pipeline_runs",
 )
 
@@ -45,12 +51,15 @@ def tables_for_scope(scope: str, existing: list[str]) -> list[str]:
     if scope not in RESET_SCOPES:
         raise ValueError(f"Unbekannter Umfang {scope!r}, erlaubt: {', '.join(RESET_SCOPES)}")
 
+    # Abhängige Tabellen zuerst; `assets` als referenzierte Tabelle zuletzt.
     ordered = list(DERIVED_TABLES)
+    if scope == "all":
+        ordered += list(HISTORY_TABLES)
     if scope in ("raw", "all"):
         ordered += list(RAW_TABLES)
     if scope == "all":
-        ordered += list(HISTORY_TABLES)
-        known = set(DERIVED_TABLES + RAW_TABLES + HISTORY_TABLES)
+        ordered += list(MASTER_TABLES)
+        known = set(DERIVED_TABLES + RAW_TABLES + MASTER_TABLES + HISTORY_TABLES)
         ordered += sorted(t for t in existing if t not in known)
     return [t for t in ordered if t in existing]
 

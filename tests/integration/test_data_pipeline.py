@@ -34,7 +34,7 @@ class FakeFinanceAdapter:
         self.tick = tick
 
     def get_stock_infos(self):
-        return {"longName": f"{self.tick} long", "shortName": f"{self.tick} short", "currency": "EUR"}
+        return {"longName": f"{self.tick} long", "shortName": f"{self.tick} short", "currency": "EUR", "quoteType": "ETF"}
 
     def get_trade_data(self, start):
         if self.tick in self.failing:
@@ -46,11 +46,11 @@ class FakeFinanceAdapter:
 
 @pytest.fixture
 def fake_sources(monkeypatch):
-    import core.asset_adapter
+    import pipeline.ingest_assets
     import pipeline.ingest_raw_prices
 
     FakeFinanceAdapter.failing, FakeFinanceAdapter.empty = set(), set()
-    monkeypatch.setattr(core.asset_adapter, "FinanceAdapter", FakeFinanceAdapter)
+    monkeypatch.setattr(pipeline.ingest_assets, "FinanceAdapter", FakeFinanceAdapter)
     monkeypatch.setattr(pipeline.ingest_raw_prices, "FinanceAdapter", FakeFinanceAdapter)
     return FakeFinanceAdapter
 

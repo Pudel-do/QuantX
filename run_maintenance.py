@@ -5,8 +5,8 @@ Aufruf:
 
 Umfang (E-10):
     --derived  nur abgeleitete Tabellen
-    --raw      Roh- und abgeleitete Tabellen sowie `assets`
-    --all      alle Tabellen, auch Historie (nicht wiederherstellbar)
+    --raw      Roh- und abgeleitete Tabellen; `assets` bleibt (asset_id stabil, Q20n)
+    --all      alle Tabellen, auch `assets` und Historie (nicht wiederherstellbar)
 
 Weitere Unterbefehle (`remove-asset`, `deactivate-tuned`) folgen in AP 11.
 """
