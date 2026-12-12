@@ -90,8 +90,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 | AP | Titel | Funktions-IDs | Ersetzte Altteile (Kurzform, vollständig im Steckbrief) | Status | Tests / Abnahme |
 |---|---|---|---|---|---|
-| 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | 🧪 | `pytest` 101 grün (2026-12-12); Abnahme durch den Nutzer offen (Abschnitt 5) |
-| 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ⏳ | – |
+| 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ✅ | `pytest` 101 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `5b46489`) |
+| 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | 🧪 | `pytest` 120 grün (2026-12-12); Abnahme durch den Nutzer offen (Abschnitt 5) |
 | 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ⏳ | – |
 | 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ⏳ | – |
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ⏳ | – |
@@ -111,7 +111,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 ## 5. Protokoll je Arbeitspaket
 
-### AP 01 – Fundament · 🧪 umgesetzt 2026-12-12, Abnahme durch den Nutzer offen
+### AP 01 – Fundament · ✅ abgenommen 2026-12-12 (Commit `5b46489`)
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-12):**
 1. Prüftiefe `forecast`: AP 01 prüft Struktur und Typen der `defaults`, Überschreibungen in `configs` nur mit Schlüsseln aus `defaults`, dazu die Regeln aus Q20g. Modellregeln (z. B. Länge von `neurons` = `n_layers`) kommen in AP 10, der Aufbau von `tuning_search_space` in AP 11. Die Vorlage enthält den Suchraum aus `main:core/models.py:318-425` bereits als Objekt.
@@ -146,4 +146,46 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 5. `.venv/Scripts/python.exe app.py` → Dashboard startet wie bisher (Market-Sektion).
 6. Optional: `.venv/Scripts/python.exe run_maintenance.py reset-schema --derived` und die Abfrage mit einer falschen Eingabe beantworten → „Abgebrochen, nichts geändert.“
 
-**Nächster Schritt:** Abnahme AP 01 durch den Nutzer, danach Commit durch den Nutzer und Vorbereitung von AP 02.
+**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `5b46489` durch den Nutzer.
+
+**Nächster Schritt:** AP 02 (siehe unten).
+
+### AP 02 – Upsert, Laufprotokoll, Orchestrierung · 🧪 umgesetzt 2026-12-12, Abnahme durch den Nutzer offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-12):**
+1. Fehlerbehandlung je Asset (Q17e): Nur der Abruf aus externen Quellen wird je Asset abgefangen; dann wird protokolliert und das Asset übersprungen. Leere Rohdaten in `process_prices` ergeben eine Warnung und das Asset wird übersprungen. Fehler in Berechnung oder Schreiben lassen den Schritt fehlschlagen und setzen den Lauf auf `failed`.
+2. Fehlerbehandlung in `ingest_assets` (`.info`-Abruf) erst in AP 03.
+3. Zeitstempel in `pipeline_runs` in UTC als Text `YYYY-MM-DD HH:MM:SS`.
+4. Das Schema wird vor dem Laufbeginn angelegt (außerhalb des Protokolls). Ein Fehler dort ergibt nur einen Logeintrag.
+5. `ON CONFLICT DO NOTHING` für `forecasts` (Q20k) kommt erst in AP 11. Bis dahin nutzt `upsert` `DO NOTHING` nur, wenn es keine Nicht-Schlüsselspalten gibt.
+
+**Geänderte und neue Dateien:**
+- neu: `sql/schema/05_pipeline_runs.sql` (Kap. 2, CHECK für `pipeline` und `status`, ID mit Markierung nach Q20j), `db/repositories/__init__.py`, `db/repositories/pipeline_runs.py` (`PipelineRunRepository.start`/`finish`/`latest_success`), `tests/unit/test_write_helpers.py`, `tests/unit/test_pipeline_runs.py`, `tests/integration/test_data_pipeline.py`
+- angepasst:
+  - `misc/schema_utils.py`: `upsert(table, key_cols, df)` mit `INSERT … ON CONFLICT … DO UPDATE` und `replace_for_asset(table, asset_id, df)` (Löschen und Einfügen in einer Transaktion). Beide prüfen die Spaltennamen gegen die Tabelle, quotieren sie und schreiben NaN als NULL. `write_sql` entfällt.
+  - `db/init_tables.py`: `pipeline_runs` in `HISTORY_TABLES`.
+  - `run_pipeline.py`: `data_steps()` als Schrittliste und `run_data_pipeline(settings, steps=None)` mit Laufprotokoll. Jeder Fehler, auch ein Abbruch mit Strg+C, ergibt `failed`.
+  - `pipeline/ingest_raw_prices.py`: Upsert auf (`asset_id`, `date`), Abruf je Asset abgesichert.
+  - `pipeline/process_prices.py`: Ersetzen je Asset statt Sammeln am Ende; Berechnung unverändert.
+
+**Ersetzte Altteile:** `RunPipeline.py` (funktional durch `run_pipeline.py` abgelöst; Löschung in AP 16), Parameter `get_data` (bereits in AP 01 entfallen), `misc/schema_utils.write_sql` (entfernt), `INSERT OR IGNORE` in den Pipeline-Schritten.
+
+**Tests (2026-12-12):** `pytest` → 120 bestanden (19 neu).
+- U: Upsert aktualisiert ein geändertes `adj_close` und fügt neue Zeilen ein; nicht übergebene Spalten bleiben erhalten; NaN wird zu NULL; Spalte `return` funktioniert; unbekannte Spalten und fehlende Schlüssel werden abgelehnt. `replace_for_asset` lässt andere Assets unberührt, rollt bei einem Fehler zurück und lehnt Zeilen fremder Assets ab. Repository: Start, Ende, nur laufende Läufe abschließbar, CHECK-Bedingungen, `latest_success` je Pipeline.
+- I (gefälschter `FinanceAdapter`, Test-Ticker): zwei Läufe ergeben identische Tabellen und zwei `success`-Zeilen; rückwirkend geändertes `adj_close` wird in `raw_prices` und `price_features` übernommen; ein Schrittfehler ergibt `failed` mit `finished_at`; Abruffehler und leere Daten je Asset werden protokolliert, der Lauf endet mit `success`.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 120 bestanden.
+2. `.venv/Scripts/python.exe run_pipeline.py` (1. Lauf). Erwartet: SUCCESS für alle Schritte, „Pipeline run 1 (data) finished successfully“, je Ticker „Upserted … raw prices“ und „Replaced … feature rows“.
+3. Prüfabfrage A auf `db/data.db` (schreibgeschützt), Ergebnis notieren:
+   ```sql
+   SELECT 'raw_prices' AS t, COUNT(*) AS n, ROUND(SUM(adj_close), 4) AS s FROM raw_prices WHERE date < (SELECT MAX(date) FROM raw_prices)
+   UNION ALL SELECT 'price_features', COUNT(*), ROUND(SUM(sma_long), 4) FROM price_features WHERE date < (SELECT MAX(date) FROM price_features)
+   UNION ALL SELECT 'return_features', COUNT(*), ROUND(SUM(return_vola), 6) FROM return_features WHERE date < (SELECT MAX(date) FROM return_features);
+   ```
+4. `.venv/Scripts/python.exe run_pipeline.py` (2. Lauf), danach Abfrage A erneut → dieselben Werte. Der letzte Handelstag ist ausgenommen, weil Yahoo ihn während eines Börsentags noch ändern kann.
+5. `SELECT * FROM pipeline_runs ORDER BY run_id;` → zwei Zeilen mit `pipeline = 'data'` und `status = 'success'`, `finished_at` gesetzt (UTC).
+6. `SELECT asset_id, COUNT(*) FROM price_features GROUP BY asset_id;` entspricht `SELECT asset_id, COUNT(*) FROM raw_prices GROUP BY asset_id;` (je Asset gleiche Zeilenzahl, keine veralteten Zeilen).
+7. `.venv/Scripts/python.exe app.py` → Dashboard startet wie bisher.
+
+**Nächster Schritt:** Abnahme AP 02 durch den Nutzer, Commit durch den Nutzer, danach Vorbereitung von AP 03.

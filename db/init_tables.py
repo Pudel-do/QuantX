@@ -28,7 +28,9 @@ RAW_TABLES: tuple[str, ...] = (
     "raw_prices",
     "assets",  # Stammdaten; gehört zum Umfang --raw (E-10)
 )
-HISTORY_TABLES: tuple[str, ...] = ()
+HISTORY_TABLES: tuple[str, ...] = (
+    "pipeline_runs",
+)
 
 RESET_SCOPES = ("derived", "raw", "all")
 

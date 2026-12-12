@@ -1,39 +1,53 @@
+import logging
+
 import pandas as pd
-import numpy as np
-import datetime as dt
+
 from core.finance_adapter import FinanceAdapter
 from core.asset_adapter import AssetRepository
-from misc.utils import get_last_business_day
-from misc.schema_utils import write_sql
+from misc.schema_utils import upsert
 
-def get_prices(start):
-    ticker_list = AssetRepository().get_tickers()
+log = logging.getLogger(__name__)
 
-    dfs = []
-    for ticker in ticker_list:
+RAW_PRICE_KEYS = ["asset_id", "date"]
+YF_COLUMNS = {
+    "High": "high",
+    "Low": "low",
+    "Open": "open",
+    "Close": "close",
+    "Adj Close": "adj_close",
+    "Volume": "volume",
+}
+
+
+def fetch_prices(ticker, start):
+    """Abruf eines Assets; fehlende Daten oder Abruffehler → None (protokolliert, Q17e)."""
+    try:
         prices = FinanceAdapter(ticker).get_trade_data(start)
-        prices["ticker"] = ticker
-        prices.reset_index(names="date", inplace=True)
-        dfs.append(prices)
+    except Exception:
+        log.exception(f"Price download failed for {ticker}, asset skipped")
+        return None
+    if prices is None or prices.empty:
+        log.warning(f"No price data for {ticker}, asset skipped")
+        return None
+    return prices
 
-    df_prices = pd.concat(dfs, ignore_index=True)
-    return df_prices
 
-def ingest_data(data):
-    df = AssetRepository().get_ticker_id(data)
-    df.columns = [col.replace(" ", "") for col in df.columns]
-    df["date"] = df["date"].dt.strftime("%Y-%m-%d")
+def to_raw_prices(prices, asset_id):
+    """Abrufergebnis (Index = Datum, Yahoo-Spalten) → Zeilen für `raw_prices`."""
+    df = prices.rename(columns=YF_COLUMNS)[list(YF_COLUMNS.values())].copy()
+    df.insert(0, "date", pd.to_datetime(prices.index).strftime("%Y-%m-%d"))
+    df.insert(0, "asset_id", asset_id)
+    return df.reset_index(drop=True)
 
-    sql = """
-            INSERT OR IGNORE INTO raw_prices 
-            (asset_id, date, high, low, open, close, adj_close, volume)
-            VALUES (:asset_id, :date, :High, :Low, :Open, :Close, :AdjClose, :Volume)
-        """
-    write_sql(sql, df)
 
 def run(settings):
-    prices = get_prices(settings.data.base_start.isoformat())
-    ingest_data(prices)
+    start = settings.data.base_start.isoformat()
+    repo = AssetRepository()
+    asset_ids = repo.get_ticker_id(pd.DataFrame({"ticker": repo.get_tickers()}))
 
-if __name__ == "__main__":
-    raise SystemExit("Bitte über run_pipeline.py starten.")
+    for ticker, asset_id in zip(asset_ids["ticker"], asset_ids["asset_id"]):
+        prices = fetch_prices(ticker, start)
+        if prices is None:
+            continue
+        n = upsert("raw_prices", RAW_PRICE_KEYS, to_raw_prices(prices, int(asset_id)))
+        log.info(f"Upserted {n} raw prices for {ticker}")

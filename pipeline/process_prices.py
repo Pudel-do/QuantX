@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 import numpy as np
 import datetime as dt
@@ -5,6 +6,8 @@ from core.finance_adapter import FinanceAdapter
 from core.asset_adapter import AssetRepository
 from misc.schema_utils import *
 from misc.utils import *
+
+log = logging.getLogger(__name__)
 
 def read_prices(asset_id):
 
@@ -114,47 +117,21 @@ def build_return_features(df, indicators):
 
     return features
 
-def ingest_price_features(data):
-
-    sql = """
-            INSERT OR IGNORE INTO price_features
-            (asset_id, date, price, sma_short, sma_long, 
-            ema_short, ema_long, rsi, macd, atr, obv)
-
-            VALUES (:asset_id, :date, :price, :sma_short, 
-            :sma_long, :ema_short, :ema_long, :rsi, :macd, :atr, :obv)
-        """
-    write_sql(sql, data)
-
-def ingest_return_features(data):
-
-    sql = """
-            INSERT OR IGNORE INTO return_features
-            (asset_id, date, return, return_vola)
-
-            VALUES (:asset_id, :date, :return, :return_vola)
-        """
-    write_sql(sql, data)
-
 def run(settings):
+    """Berechnet Features und Renditen je Asset neu und ersetzt sie je Asset (Q8)."""
     indicators = settings.indicators
-    asset_ids = AssetRepository().get_ids()
-    price_list = []
-    return_list = []
-    for id in asset_ids:
-        raw_prices = read_prices(id)
+    for asset_id in AssetRepository().get_ids():
+        raw_prices = read_prices(asset_id)
+        if raw_prices.empty:
+            log.warning(f"No raw prices for asset_id {asset_id}, asset skipped")
+            continue
         raw_prices["price"] = raw_prices["adj_close"]
         price_features = build_price_features(raw_prices, indicators)
         return_features = build_return_features(raw_prices, indicators)
 
-        price_list.append(price_features)
-        return_list.append(return_features)
-
-    df_price_features = pd.concat(price_list, ignore_index=True)
-    df_return_features = pd.concat(return_list, ignore_index=True)
-
-    ingest_price_features(df_price_features)
-    ingest_return_features(df_return_features)
+        replace_for_asset("price_features", asset_id, price_features)
+        replace_for_asset("return_features", asset_id, return_features)
+        log.info(f"Replaced {len(price_features)} feature rows for asset_id {asset_id}")
 
 
 if __name__ == "__main__":
