@@ -3,11 +3,8 @@ import numpy as np
 import datetime as dt
 from core.finance_adapter import FinanceAdapter
 from core.asset_adapter import AssetRepository
-from misc.utils import read_json
 from misc.schema_utils import *
 from misc.utils import *
-
-PARAMETER = read_json("parameter.json")
 
 def read_prices(asset_id):
 
@@ -32,19 +29,19 @@ def clean_data(df):
 
     return df
 
-def build_price_features(df):
+def build_price_features(df, indicators):
 
-    sma_short = df["price"].rolling(PARAMETER["ma_short"]).mean()
-    sma_long = df["price"].rolling(PARAMETER["ma_long"]).mean()
+    sma_short = df["price"].rolling(indicators.ma_short).mean()
+    sma_long = df["price"].rolling(indicators.ma_long).mean()
     df["sma_short"] = sma_short
     df["sma_long"] = sma_long
 
-    ema_short = df["price"].ewm(PARAMETER["ma_short"]).mean()
-    ema_long = df["price"].ewm(PARAMETER["ma_long"]).mean()
+    ema_short = df["price"].ewm(indicators.ma_short).mean()
+    ema_long = df["price"].ewm(indicators.ma_long).mean()
     df["ema_short"] = ema_short
     df["ema_long"] = ema_long
 
-    rsi_window = PARAMETER["rsi_window"]
+    rsi_window = indicators.rsi_window
     delta = df["price"].diff(1)
     gain = np.where(delta > 0, delta, 0)
     loss = np.where(delta < 0, -delta, 0)
@@ -56,8 +53,8 @@ def build_price_features(df):
     rsi = 100 - (100 / (1 + rs))
     df["rsi"] = rsi
 
-    ema_fast = df["price"].ewm(span=PARAMETER["macd_fast"])
-    ema_slow = df["price"].ewm(span=PARAMETER["macd_slow"])
+    ema_fast = df["price"].ewm(span=indicators.macd_fast)
+    ema_slow = df["price"].ewm(span=indicators.macd_slow)
     ema_fast = ema_fast.mean()
     ema_slow = ema_slow.mean()
     macd = ema_fast - ema_slow
@@ -73,7 +70,7 @@ def build_price_features(df):
         axis=1
     )
     true_range = true_range.max(axis=1)
-    atr = true_range.rolling(window=PARAMETER["atr_window"])
+    atr = true_range.rolling(window=indicators.atr_window)
     atr = atr.mean()
     df["atr"] = atr
     
@@ -99,11 +96,11 @@ def build_price_features(df):
     ]
     return features
 
-def build_return_features(df):
+def build_return_features(df, indicators):
 
     rets = calculate_returns(df["price"])
 
-    vola = rets.rolling(window=PARAMETER["vol_window"])
+    vola = rets.rolling(window=indicators.vol_window)
     vola = vola.std()
     
     df["return"] = rets
@@ -139,15 +136,16 @@ def ingest_return_features(data):
         """
     write_sql(sql, data)
 
-def run():
+def run(settings):
+    indicators = settings.indicators
     asset_ids = AssetRepository().get_ids()
     price_list = []
     return_list = []
     for id in asset_ids:
         raw_prices = read_prices(id)
         raw_prices["price"] = raw_prices["adj_close"]
-        price_features = build_price_features(raw_prices)
-        return_features = build_return_features(raw_prices)
+        price_features = build_price_features(raw_prices, indicators)
+        return_features = build_return_features(raw_prices, indicators)
 
         price_list.append(price_features)
         return_list.append(return_features)
@@ -160,4 +158,4 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    raise SystemExit("Bitte über run_pipeline.py starten.")

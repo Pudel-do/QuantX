@@ -1,23 +1,37 @@
 import os
+from pathlib import Path
+
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
-from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_SQLITE_PATH = PROJECT_ROOT / "db" / "data.db"
 
 _ENGINE: Engine | None = None
 
 
 def get_engine() -> Engine:
+    """Liefert die modulweite Engine; Verbindungsdaten aus der Umgebung.
+
+    `DB_TYPE` muss gesetzt sein (`sqlite` | `postgres`), es gibt keinen
+    Standardwert (Q20h a). `SQLITE_PATH` ist optional, Standard ist
+    `db/data.db` relativ zum Projekt (nicht zum Arbeitsverzeichnis).
+    Der Postgres-Zweig ist nicht getestet (Q12).
+    """
     global _ENGINE
 
     if _ENGINE is None:
         db_type = os.getenv("DB_TYPE")
 
-        if db_type == "sqlite":
-            db_path = os.getenv(
-                "SQLITE_PATH",
-                Path("db/data.db").absolute()
+        if not db_type:
+            raise RuntimeError(
+                "Umgebungsvariable DB_TYPE ist nicht gesetzt (erwartet 'sqlite' oder "
+                "'postgres'). Sie wird beim Start aus der .env geladen."
             )
-            connection_string = f"sqlite:///{db_path}"
+
+        if db_type == "sqlite":
+            db_path = os.getenv("SQLITE_PATH") or DEFAULT_SQLITE_PATH
+            connection_string = f"sqlite:///{Path(db_path).resolve()}"
 
             _ENGINE = create_engine(
                 connection_string,
@@ -48,6 +62,16 @@ def get_engine() -> Engine:
             )
 
         else:
-            raise ValueError(f"Unsupported DB_TYPE: {db_type}")
+            raise ValueError(
+                f"Nicht unterstützter DB_TYPE: {db_type!r} (erwartet 'sqlite' oder 'postgres')"
+            )
 
     return _ENGINE
+
+
+def reset_engine() -> None:
+    """Gibt die modulweite Engine frei; der nächste `get_engine()` baut sie neu (Tests)."""
+    global _ENGINE
+    if _ENGINE is not None:
+        _ENGINE.dispose()
+    _ENGINE = None

@@ -3,13 +3,10 @@ import numpy as np
 import datetime as dt
 from core.finance_adapter import FinanceAdapter
 from core.asset_adapter import AssetRepository
-from misc.utils import read_json, get_last_business_day
+from misc.utils import get_last_business_day
 from misc.schema_utils import write_sql
 
-PARAMETER = read_json("parameter.json")
-
-def get_prices():
-    start = PARAMETER["base_start"]
+def get_prices(start):
     ticker_list = AssetRepository().get_tickers()
 
     dfs = []
@@ -34,9 +31,9 @@ def ingest_data(data):
         """
     write_sql(sql, df)
 
-def run():
-    prices = get_prices()
+def run(settings):
+    prices = get_prices(settings.data.base_start.isoformat())
     ingest_data(prices)
 
 if __name__ == "__main__":
-    run()
+    raise SystemExit("Bitte über run_pipeline.py starten.")

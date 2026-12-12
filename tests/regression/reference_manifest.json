@@ -1,0 +1,97 @@
+{
+  "description": "Referenzdaten aus main @ d9fe228 (H-01, H-02); Dateien bleiben lokal.",
+  "files": {
+    "data/processed/benchmark_returns.csv": {
+      "sha256": "d93f2eb0c463bc8b7ca927e235d4fb6d7609e060cfaad01ad4b988a15cac2eef",
+      "size": 41532
+    },
+    "data/processed/cumulative_benchmark_returns.csv": {
+      "sha256": "faa2c7601967285a2564e7bcc3dda2fb561bc686e685895931005c75335b8acc",
+      "size": 17972
+    },
+    "data/processed/cumulative_future_returns.csv": {
+      "sha256": "003ba2a165554c72f7dd7b3821ba09721478effeb9fb517f8d49843a5c49c688",
+      "size": 7451
+    },
+    "data/processed/cumulative_historical_returns.csv": {
+      "sha256": "c78df01328ef67523495c7417c83457930fe2cf55278ddce7b34dab2f0e0e72e",
+      "size": 50955
+    },
+    "data/processed/fundamentals.csv": {
+      "sha256": "91a4e2f100227487a802ac040b85700f03520b347fbfe4c23b7bf2d97b43d9fa",
+      "size": 4
+    },
+    "data/processed/future_stock_returns.csv": {
+      "sha256": "db3fb1831734e71c0f7e9d978ccf346b18bb63cbc61546c9832284c3700a5cdb",
+      "size": 3475
+    },
+    "data/processed/model_backtesting.pkl": {
+      "sha256": "c01816dea25ef1731821fd6345757c22811d310936b89520d10a2c2882e89890",
+      "size": 80540
+    },
+    "data/processed/model_data.pkl": {
+      "sha256": "7343e179ac126d3a204862989d8595fd7fc03515b9d72aeccb12147d8fded2dd",
+      "size": 2484379
+    },
+    "data/processed/model_list.pkl": {
+      "sha256": "2de23ea6f124586ea7287d468bbdc7e7eea553e383be29a97ad549e5c4b89d1c",
+      "size": 29
+    },
+    "data/processed/model_validation.pkl": {
+      "sha256": "73e5b7fa9500431e6c7913a05bf1c781610032627a0e354515ae2aea1ae44541",
+      "size": 9259
+    },
+    "data/processed/moving_averages.csv": {
+      "sha256": "4c63cb3515522190d7cbd99aefe1a975e26d97c2d78d14d6f39c7c5715c55be3",
+      "size": 4959774
+    },
+    "data/processed/optimal_moving_averages.csv": {
+      "sha256": "7f18154d6cd9d5d28f5b932575e7b71b5be3eecd12fb1cb9523025d9815cca65",
+      "size": 2773
+    },
+    "data/processed/portfolio_long_position.pkl": {
+      "sha256": "bbb4239e0bf3bd0dbee365985eb4c66b1812cc3656ed0d3170459aa5df2f981e",
+      "size": 2693
+    },
+    "data/processed/portfolio_performance.csv": {
+      "sha256": "39842bc1682befb3ccd33ff168d1dd583261cceed16d7d1c37840435422d6018",
+      "size": 537
+    },
+    "data/processed/portfolio_types.pkl": {
+      "sha256": "36816e1b848d611b0c9a4c27666173978b21059b3fc10f6a897c5f4bc919fd4b",
+      "size": 86
+    },
+    "data/processed/stock_infos.csv": {
+      "sha256": "0c8437e32e600388411dde2aa007566118e079dd9cdb2f9558f3802fc7f96f82",
+      "size": 48
+    },
+    "data/processed/stock_returns.csv": {
+      "sha256": "58753e6ab1228ba7f168516d10c66b173ee965dd4e603df58c5ec17ad4a91e45",
+      "size": 65719
+    },
+    "data/raw/benchmark_returns.csv": {
+      "sha256": "b481381c7a6bbf0707c7cf89be82b6d6fdb4dc73bc33577e924add3954853347",
+      "size": 51990
+    },
+    "data/raw/closing_quotes.csv": {
+      "sha256": "daf61e4418696f38665099a9a2b8b7db7c92eba2b847b2549de2ba0fa9298b49",
+      "size": 842737
+    },
+    "data/raw/fundamentals.pkl": {
+      "sha256": "926248e52d1fa532c317e37da24ed652ae64110f8219cb5e061668bd3091f048",
+      "size": 5
+    },
+    "data/raw/stock_infos.csv": {
+      "sha256": "362a4db9c782fa552d68c5a6a31a056c3874061ff0befa5a5aa50201cd4386d1",
+      "size": 289
+    },
+    "data/raw/stock_returns.csv": {
+      "sha256": "d67b1e4bc251e08e8255ce183adbfdb994aba1786d53785f9074222ad4bc624d",
+      "size": 979776
+    },
+    "features/daily_trading_data.pkl": {
+      "sha256": "c4d3a457f151edd58f3c091ac8bbe2986986ed160ef3e462337a89cd8f72c2d9",
+      "size": 2529633
+    }
+  }
+}

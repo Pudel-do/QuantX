@@ -1,0 +1,71 @@
+{
+    "universe": {
+        "ticker": ["NFLX", "MSFT"],
+        "benchmark_tick": "IWDA.L",
+        "forecast_ticker": ["MSFT"]
+    },
+    "data": {
+        "base_start": "2020-01-01",
+        "quote_id": "adj_close",
+        "stock_infos": ["trailingPE", "forwardPE"]
+    },
+    "indicators": {
+        "ma_short": 40,
+        "ma_long": 120,
+        "rsi_window": 14,
+        "macd_fast": 12,
+        "macd_slow": 24,
+        "atr_window": 14,
+        "vol_window": 14
+    },
+    "ma_strategy": {
+        "use_ma_training": false,
+        "ma_train_ratio": 0.8,
+        "sma1_grid": {"start": 20, "stop": 60, "step": 4},
+        "sma2_grid": {"start": 180, "stop": 280, "step": 10}
+    },
+    "portfolio": {
+        "investment": 5000,
+        "risk_free_rate": 0.0
+    },
+    "dashboard": {
+        "display_name_field": "short_name"
+    },
+    "forecast": {
+        "prediction_days": 90,
+        "model_files_keep": 3,
+        "defaults": {
+            "model_type": "OneStepLSTM",
+            "data_start": "2020-01-01",
+            "features": ["rsi", "atr", "obv", "macd"],
+            "sequence_length": 20,
+            "train_ratio": 0.75,
+            "scaler": "StandardScaler",
+            "n_layers": 4,
+            "neurons": [100, 75, 100, 50],
+            "drop_rates": [0.2, 0.2, 0.1, 0],
+            "drop_rates_recurrent": [0.2, 0.2, 0.1, 0],
+            "dense_activation": "linear",
+            "optimizer": "adam",
+            "learning_rate": 0.001,
+            "epochs": 75,
+            "patience": 10,
+            "batch_size": 32,
+            "seed": 42
+        },
+        "configs": [
+            {"name": "default"}
+        ],
+        "tuning_search_space": {
+            "seq_length": {"type": "int", "min": 10, "max": 90, "step": 10},
+            "batch_size": {"type": "choice", "values": [16, 32, 64, 128]},
+            "num_layers": {"type": "int", "min": 1, "max": 4, "step": 1},
+            "units": {"type": "int", "min": 32, "max": 256, "sampling": "log"},
+            "dropout_rate": {"type": "float", "min": 0.0, "max": 0.5, "step": 0.1},
+            "recurrent_dropout_rate": {"type": "float", "min": 0.0, "max": 0.3, "step": 0.1},
+            "dense_activation": {"type": "choice", "values": ["linear", "relu", "tanh"]},
+            "optimizer": {"type": "choice", "values": ["adam", "rmsprop", "nadam"]},
+            "learning_rate": {"type": "float", "min": 0.0001, "max": 0.01, "sampling": "log"}
+        }
+    }
+}

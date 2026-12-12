@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-11 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-12 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -31,6 +31,12 @@ Diese Dateien in dieser Reihenfolge lesen:
 PROJECT_ANALYSIS.md ist zu groß für einen einzigen Lesevorgang. Sie wird abschnittsweise gelesen (z. B. per Suche nach `Q5`, `### 4.4`).
 Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwechsel.
 
+**Testregeln ab Phase 5 (Kurzfassung, Details MIGRATION_PLAN 6.1/6.4):**
+- Tests prüfen nur die **Test-Ticker** `4GLD.DE`, `GAGG.MI`, `LYP6.DE` (`TEST_TICKERS` in `tests/regression/reference.py`, Q20m), nicht alle 36 Ticker der Referenzdaten.
+- Referenzdaten nur über `load_reference()` (Prüfsumme gegen `tests/regression/reference_manifest.json`) und `select_tickers()`.
+- Tests laufen auf der Fixture `test_db` (temporäre SQLite-DB). Die Schutzprüfung in `tests/conftest.py` blockiert `db/data.db`. Yahoo/FMP werden nie aufgerufen (gefälschter `FinanceAdapter`).
+- Aufruf: `.venv/Scripts/python.exe -m pytest` (schnell: `-m "not slow"`).
+
 ---
 
 ## 2. Phasen (CLAUDE.md §9)
@@ -41,7 +47,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 | 2 | Funktionsmatrix | ✅ abgeschlossen (2026-12-11) | `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben, K-01 bis K-23 entschieden) |
 | 3 | Migrationsplan | ✅ abgeschlossen (2026-12-11) | `MIGRATION_PLAN.md` (Kap. 0–7, 16 APs, E-01 bis E-10, P-01 bis P-04 entschieden) |
 | 4 | Freigabe des Plans | ✅ freigegeben (2026-12-11) | Spalte „AP“ der Matrix gefüllt; AP-Tabelle in Abschnitt 4 |
-| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | ⏳ bereit, Start mit AP 01 nach Freigabe | siehe Abschnitt 4 |
+| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | 🔄 in Arbeit (ab 2026-12-12) | siehe Abschnitt 4 und 5 |
 | 9 | Abschlussbericht | ⏳ offen | `MIGRATION_REPORT.md` |
 
 ---
@@ -72,7 +78,7 @@ Regeln, Spalten, Blockeinteilung und Vorgehen: `FUNCTION_MATRIX.md` Kap. 0.
 
 **Runde 2 ✅ und Gesamtplan ✅ freigegeben (2026-12-11).** Spalte „AP“ der Matrix per Skript gefüllt (105 Zeilen, jede genau einem AP zugeordnet, keine Vorwärtsabhängigkeit). AP-Tabelle in Abschnitt 4 angelegt. Korrektur im Plan: Regel 4 verweist auf AP 16 (Altcode-Bereinigung) statt AP 15.
 
-**Nächster Schritt:** Neue Sitzung, Einstieg nach Abschnitt 1 (Liste ab Phase 5). Vorbereitung von AP 01: Branch und `git status` prüfen, Steckbrief AP 01 mit Dateien, Optimierungen und offenen Fragen vorstellen, **Freigabe zum Start abwarten**. Vor AP 01 durch den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts (Q20h (d)). Vor AP 12 zu entscheiden: Anzeige des Datenstands (F-12.16, Q9a). Hinweis an den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts empfohlen (Q20h (d)). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
+**Nächster Schritt (überholt 2026-12-12, aktueller Stand in Abschnitt 5):** Neue Sitzung, Einstieg nach Abschnitt 1 (Liste ab Phase 5). Vorbereitung von AP 01: Branch und `git status` prüfen, Steckbrief AP 01 mit Dateien, Optimierungen und offenen Fragen vorstellen, **Freigabe zum Start abwarten**. Vor AP 01 durch den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts (Q20h (d)). Vor AP 12 zu entscheiden: Anzeige des Datenstands (F-12.16, Q9a). Hinweis an den Nutzer: Sicherungskopie von `data/` und `features/` außerhalb des Projekts empfohlen (Q20h (d)). Vorgemerkt für den Plan: Konfigurationsumbau `parameter.json` (F-X.05), `pipeline_runs.pipeline` und zwei Pipeline-Einstiegspunkte (Q19e), Anzeige Kursdatum der Long-Positionen (Q18e), optionale Anzeige von Modellherkunft und Datenstand (Q19e, Q9a), Dashboard nur mit neuester `future`-Prognose je Asset (Q19i). Commits erstellt der Nutzer selbst.
 
 ---
 
@@ -84,7 +90,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 | AP | Titel | Funktions-IDs | Ersetzte Altteile (Kurzform, vollständig im Steckbrief) | Status | Tests / Abnahme |
 |---|---|---|---|---|---|
-| 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ⏳ | – |
+| 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | 🧪 | `pytest` 101 grün (2026-12-12); Abnahme durch den Nutzer offen (Abschnitt 5) |
 | 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ⏳ | – |
 | 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ⏳ | – |
 | 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ⏳ | – |
@@ -100,3 +106,44 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
+
+---
+
+## 5. Protokoll je Arbeitspaket
+
+### AP 01 – Fundament · 🧪 umgesetzt 2026-12-12, Abnahme durch den Nutzer offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-12):**
+1. Prüftiefe `forecast`: AP 01 prüft Struktur und Typen der `defaults`, Überschreibungen in `configs` nur mit Schlüsseln aus `defaults`, dazu die Regeln aus Q20g. Modellregeln (z. B. Länge von `neurons` = `n_layers`) kommen in AP 10, der Aufbau von `tuning_search_space` in AP 11. Die Vorlage enthält den Suchraum aus `main:core/models.py:318-425` bereits als Objekt.
+2. Test-Ticker statt aller Ticker → Q20m (gilt für alle APs). Das Manifest wurde aus dem gesicherten Referenzstand erzeugt (23 Dateien).
+3. `constant.json["port_keys"]["equal"]` bleibt bis AP 14.
+4. `app.server` auf Modulebene entfällt (kein WSGI-Betrieb).
+5. Claude überträgt die lokale `parameter.json` in die neue Struktur.
+
+**Geänderte und neue Dateien:**
+- neu: `config/settings.py` (`load_settings`, `build_settings`, `validate_parameters`, `validate_constants`, `SettingsError`), `config/parameter.example.json`, `run_maintenance.py` (`reset-schema --derived|--raw|--all` mit Bestätigung durch Eingabe des Umfangs), `requirements-dev.txt`, `pytest.ini`, `tests/` (`conftest.py`, `db_guard.py`, `regression/reference.py`, `regression/reference_manifest.json`, Tests in `unit/`, `integration/`, `regression/`)
+- angepasst: `db/engine.py` (klare Meldung ohne `DB_TYPE`, Standardpfad relativ zum Projekt, `reset_engine()`), `db/init_tables.py` (nur `CREATE … IF NOT EXISTS`, Tabellen je Umfang `DERIVED_TABLES`/`RAW_TABLES`/`HISTORY_TABLES`, `reset_schema(scope)`), `misc/schema_utils.py` (`list_tables`/`list_views` über `sqlalchemy.inspect`, `drop_tables`, `drop_views`, `init_schema` ohne Reset, fehlende Verzeichnisse werden übersprungen, SQL als UTF-8; `drop_all_tables` entfernt), `core/logging_config.py` (Import-Nebeneffekt bleibt bis AP 16), `app.py` und `run_pipeline.py` (`.env`, Logging, Konfiguration in `main()`), `pipeline/ingest_assets.py`, `pipeline/ingest_raw_prices.py`, `pipeline/process_prices.py` (Werte aus `settings` statt `read_json`; Logik unverändert; Tickerliste wird nicht mehr verändert), `config/constant.json` (`datamodel`, `columns` entfernt), `requirements.txt` (UTF-8, direkte Abhängigkeiten), `.gitignore` (`config/parameter.legacy.json`, `.pytest_cache/`)
+- lokal, nicht versioniert: `config/parameter.json` auf die neue Struktur umgestellt (`forecast_ticker` = alle Ticker wie in `main`, Features in Kleinschreibung, `quote_id` = `adj_close`). Die alte Fassung liegt in `config/parameter.legacy.json`.
+- Doku: PROJECT_ANALYSIS Q20m, MIGRATION_PLAN 6.4 (Test-Ticker), dieser Status.
+
+**Ersetzte Altteile:** Parameter `env`, `base_end`, `get_data`, `sma_short`/`sma_long`, `refit_epochs`, `use_*`, `order_*` und die globalen Modellparameter (in der neuen Struktur ersetzt); `misc/schema_utils.drop_all_tables`; Reset in `db/init_tables.py`; Import-Nebeneffekte in `app.py`; `constant.json` `datamodel`/`columns`. Die Altskripte aus `main` sind damit nicht mehr lauffähig (gewollt, Kap. 6.3).
+
+**Tests (2026-12-12):** `pytest` → 101 bestanden (davon 24 `regression`); `-m "not regression"` → 77 bestanden. Inhalt:
+- U: je Prüfregel aus Q20g; mehrere Fehler zugleich; Vorlage besteht die Prüfung; Laden der Dateien (fehlende `parameter.json` ohne Kopieren, ungültiges JSON); Engine-Meldungen; Schutzprüfung (`db/data.db` absolut, relativ, Standardpfad, Postgres)
+- I: `init_schema` zweimal ohne Datenverlust; `reset-schema` je Umfang und mit Abbruch; Einstiegspunkte ohne Seiteneffekte beim Import; Abbruch vor dem ersten Schreibzugriff bei fehlender Konfiguration; `ingest_assets` und `process_prices` mit `settings` (gefälschter `FinanceAdapter`, Test-Ticker)
+- R-Hilfsfunktionen: `skip` bei fehlender Datei, Fehler bei abweichender Prüfsumme; alle 23 Referenzdateien stimmen mit dem Manifest überein
+
+**Hinweise:**
+- `joblib` steht nicht in `requirements.txt`: Q20h (b) nennt das Paket, im Code wird es aber nicht direkt importiert (es kommt über scikit-learn). Die Altpakete `alpha_vantage`, `beautifulsoup4`, `pmdarima` und `mttkinter` bleiben, bis ihr Code entfernt wird.
+- Das MA-Raster hat `stop` inklusive (`GridSettings.values()` = `range(start, stop + 1, step)`, entspricht `main`), wichtig für AP 09.
+- Zusätzliche technische Prüfungen über Q20g hinaus: `quote_id` ∈ {`adj_close`, `close`} (E-07); Raster mit `start` > 0 und `step` > 0.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 101 bestanden.
+2. `.venv/Scripts/python.exe run_pipeline.py` → Ausgabe: START/SUCCESS für INITIALIZE TABLES, INGEST ASSETS, INGEST RAW PRICES, PROCESS PRICES; **kein** „Dropping table“ (kein automatischer Reset mehr).
+3. Prüfabfrage (schreibgeschützt) auf `db/data.db`: `SELECT a.ticker, COUNT(*), MIN(r.date), MAX(r.date) FROM raw_prices r JOIN assets a USING(asset_id) GROUP BY a.ticker;` → NFLX, MSFT, IWDA.L ab 2020-01-02 bis zum letzten Handelstag; dazu `SELECT ticker, benchmark_flag, active_flag FROM assets;` → nur IWDA.L mit `benchmark_flag` = 1.
+4. Konfigurationsprüfung: `.venv/Scripts/python.exe -c "from config.settings import load_settings; print(load_settings().universe)"` → keine Fehler, Ausgabe der Ticker.
+5. `.venv/Scripts/python.exe app.py` → Dashboard startet wie bisher (Market-Sektion).
+6. Optional: `.venv/Scripts/python.exe run_maintenance.py reset-schema --derived` und die Abfrage mit einer falschen Eingabe beantworten → „Abgebrochen, nichts geändert.“
+
+**Nächster Schritt:** Abnahme AP 01 durch den Nutzer, danach Commit durch den Nutzer und Vorbereitung von AP 02.

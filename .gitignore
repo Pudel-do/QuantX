@@ -11,3 +11,5 @@ untitled_project/
 .vscode/
 db/data.db
 .claude/settings.json
+config/parameter.legacy.json
+.pytest_cache/

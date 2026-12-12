@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-11 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-04) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-12 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-04; Ergänzung 6.4 Test-Ticker nach Q20m) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
@@ -408,6 +408,7 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 ### 6.4 Externe Dienste in Tests
 - Unit- und Integrationstests rufen weder Yahoo noch FMP auf. `FinanceAdapter` wird durch eine gefälschte Implementierung mit festen Antworten ersetzt (Fixture).
 - Prüfungen gegen die echten Dienste (z. B. `quoteType`, Regel-Ticker für FX) erfolgen einmalig bei der Umsetzung als Testabruf. Diesen führt der Nutzer aus (Q20l); Claude nennt den Befehl und wertet die Ausgabe aus. Das Ergebnis wird im Status dokumentiert.
+- **Test-Ticker (Q20m, ab AP 01 für alle APs):** Tests prüfen nur 2–3 Ticker, nicht alle 36 der Referenzdaten. Festgelegt sind `4GLD.DE`, `GAGG.MI` und `LYP6.DE` als `TEST_TICKERS` in `tests/regression/reference.py`. Referenzdaten werden mit `load_reference()` geladen (prüft die Prüfsumme) und mit `select_tickers()` auf diese Ticker beschränkt. Gefälschte Daten in I-Tests verwenden dieselben Ticker.
 
 ### 6.5 Dokumentation
 - MIGRATION_STATUS.md nach jedem AP (Abschnitt 4: AP, F-IDs, ersetzte Altteile, Status, Tests).

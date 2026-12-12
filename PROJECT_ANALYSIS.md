@@ -953,5 +953,12 @@ Alle Punkte sind im Code verifiziert [V]; die fachliche Auswirkung ist, wo verme
        - Auch die einmaligen Testabrufe gegen die echten Dienste (MIGRATION_PLAN 6.4) führt der Nutzer aus.
      - Verworfen: B (Claude führt die Läufe mit Freigabe je Lauf aus); C (Claude führt sie mit einmaliger Freigabe aus).
      - 🏛️ **Langfristige Auswirkung (gering):** Claude greift während der Migration nie auf `db/data.db` oder die externen Dienste zu.
+   - **20m – Umfang der Testdaten: Test-Ticker (Nutzer, 2026-12-12, bei der Vorbereitung von AP 01):**
+     - **Ausgangslage [V]:** Die Referenzdaten aus `main` umfassen 36 Ticker (H-01). Q20h (d) ließ offen, ob R-Tests alle Ticker prüfen.
+     - **Entscheidung:** Tests prüfen nicht alle Ticker, sondern eine feste Auswahl von **2–3 Test-Tickern**. Das gilt für AP 01 und alle folgenden APs (R-Tests gegen `data/`/`features/` sowie I-Tests mit synthetischen oder gefälschten Daten).
+       - Festgelegt: `4GLD.DE` und `GAGG.MI` (Historie ab 2020-01-02, zwei Börsenplätze) sowie `LYP6.DE` (kurze Historie ab 2024-02-19, Beispiel aus H-02). Zentral definiert als `TEST_TICKERS` in `tests/regression/reference.py`; `select_tickers()` beschränkt Referenzdaten darauf.
+       - Das Prüfsummen-Manifest umfasst weiterhin alle 23 Referenzdateien, weil eine Prüfsumme immer die ganze Datei abdeckt.
+     - Keine fachliche Abweichung von `main`.
+     - 🏛️ **Langfristige Auswirkung (gering):** Kürzere Testläufe; neue Tests verwenden `TEST_TICKERS`, statt eigene Ticker zu wählen.
    - **Status:** nur festgehalten, für eine spätere Implementierung vorgesehen; noch nichts umgesetzt.
    - 🏛️ **Langfristige Auswirkung (gesamt, gering bis mittel):** Portfolio-Berechnung auf einer konsistenten Renditebasis mit geprüften Gewichten (A-23, A-25), zukünftige Portfoliorendite aus persistierten Prognosen (A-24); einheitliches Tabellen-Styling und zeitzonenneutrale Regler; versionierte, geprüfte Konfiguration und eine von den echten Daten isolierte Test-Infrastruktur.

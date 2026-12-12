@@ -1,0 +1,112 @@
+"""I-Tests: Schema-Initialisierung und gestufter Neuaufbau (F-X.01, Q8, E-10)."""
+
+import pytest
+from sqlalchemy import text
+
+from db import init_tables
+from misc.schema_utils import init_schema, list_tables, list_views
+import run_maintenance
+
+EXPECTED_TABLES = {"assets", "raw_prices", "price_features", "return_features"}
+
+
+def _count(engine, table):
+    with engine.connect() as conn:
+        return conn.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one()
+
+
+@pytest.fixture
+def filled_db(test_db):
+    with test_db.begin() as conn:
+        conn.execute(text("INSERT INTO assets (ticker) VALUES ('4GLD.DE')"))
+        conn.execute(text(
+            "INSERT INTO raw_prices (asset_id, date, adj_close) VALUES (1, '2024-01-02', 50.0)"
+        ))
+        conn.execute(text(
+            "INSERT INTO price_features (asset_id, date, price) VALUES (1, '2024-01-02', 50.0)"
+        ))
+        conn.execute(text(
+            "INSERT INTO return_features (asset_id, date, return_vola) VALUES (1, '2024-01-02', 0.1)"
+        ))
+        conn.execute(text("CREATE VIEW v_test AS SELECT ticker FROM assets"))
+    return test_db
+
+
+def test_schema_creates_all_tables(test_db):
+    assert EXPECTED_TABLES <= set(list_tables())
+
+
+def test_init_schema_twice_keeps_data(filled_db):
+    init_tables.run()
+    init_tables.run()
+    for table in EXPECTED_TABLES:
+        assert _count(filled_db, table) == 1, table
+
+
+def test_missing_sql_dir_is_skipped(test_db, tmp_path):
+    init_schema([tmp_path / "does_not_exist"])  # kein FileNotFoundError
+
+
+def test_every_registered_table_exists_in_schema(test_db):
+    registered = set(init_tables.DERIVED_TABLES + init_tables.RAW_TABLES + init_tables.HISTORY_TABLES)
+    assert registered == set(list_tables())
+
+
+def test_tables_for_scope_order():
+    existing = ["assets", "raw_prices", "price_features", "return_features", "extra"]
+    assert init_tables.tables_for_scope("derived", existing) == ["price_features", "return_features"]
+    assert init_tables.tables_for_scope("raw", existing) == [
+        "price_features", "return_features", "raw_prices", "assets"]
+    assert init_tables.tables_for_scope("all", existing)[-1] == "extra"
+    with pytest.raises(ValueError):
+        init_tables.tables_for_scope("everything", existing)
+
+
+def test_reset_derived_keeps_raw_and_assets(filled_db):
+    dropped = init_tables.reset_schema("derived")
+    assert dropped == ["price_features", "return_features"]
+    assert _count(filled_db, "assets") == 1
+    assert _count(filled_db, "raw_prices") == 1
+    assert _count(filled_db, "price_features") == 0
+    assert _count(filled_db, "return_features") == 0
+    assert EXPECTED_TABLES <= set(list_tables())
+    assert "v_test" not in list_views()  # Views werden immer neu angelegt
+
+
+def test_reset_raw_clears_assets(filled_db):
+    init_tables.reset_schema("raw")
+    for table in EXPECTED_TABLES:
+        assert _count(filled_db, table) == 0, table
+
+
+def test_reset_all_drops_unregistered_tables(filled_db):
+    with filled_db.begin() as conn:
+        conn.execute(text("CREATE TABLE extra (x INTEGER)"))
+    init_tables.reset_schema("all")
+    assert "extra" not in list_tables()
+    assert EXPECTED_TABLES <= set(list_tables())
+
+
+# --- run_maintenance.py reset-schema ------------------------------------------
+
+def test_maintenance_requires_scope():
+    with pytest.raises(SystemExit):
+        run_maintenance._build_parser().parse_args(["reset-schema"])
+
+
+def test_maintenance_parses_scope():
+    args = run_maintenance._build_parser().parse_args(["reset-schema", "--raw"])
+    assert args.scope == "raw"
+
+
+def test_maintenance_aborts_without_confirmation(filled_db):
+    result = run_maintenance.reset_schema_command("raw", input_fn=lambda _: "ja")
+    assert result == 1
+    assert _count(filled_db, "assets") == 1
+
+
+def test_maintenance_resets_after_confirmation(filled_db):
+    result = run_maintenance.reset_schema_command("derived", input_fn=lambda _: "derived")
+    assert result == 0
+    assert _count(filled_db, "price_features") == 0
+    assert _count(filled_db, "assets") == 1

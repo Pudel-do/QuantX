@@ -1,20 +1,67 @@
+"""Schema-Initialisierung und gestufter Neuaufbau (F-X.01, Q8, E-10).
+
+`run()` legt nur an (`CREATE … IF NOT EXISTS`) und löscht nie.
+`reset_schema(scope)` wird ausschließlich von `run_maintenance.py` aufgerufen.
+"""
+
+import logging
 from pathlib import Path
-from misc.utils import read_json
-from misc.schema_utils import *
 
-ENV = read_json("Parameter.json")["env"]
-RESET_SCHEMA = ENV == "dev"
+from misc.schema_utils import drop_tables, drop_views, init_schema, list_tables, list_views
 
-def run():
-    sql_dir = [
-        "sql/schema",
-        "sql/dashboard"
-    ]
-    init_schema(
-    sql_dir=sql_dir,
-    reset=RESET_SCHEMA,
+log = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SQL_DIRS = [
+    PROJECT_ROOT / "sql" / "schema",
+    PROJECT_ROOT / "sql" / "dashboard",
+]
+
+# Tabellen je Kategorie (Q8, MIGRATION_PLAN Kap. 2). Reihenfolge innerhalb
+# einer Kategorie = Löschreihenfolge (abhängige Tabellen zuerst). Jedes AP,
+# das eine Tabelle anlegt, trägt sie hier ein.
+DERIVED_TABLES: tuple[str, ...] = (
+    "price_features",
+    "return_features",
 )
+RAW_TABLES: tuple[str, ...] = (
+    "raw_prices",
+    "assets",  # Stammdaten; gehört zum Umfang --raw (E-10)
+)
+HISTORY_TABLES: tuple[str, ...] = ()
 
-if __name__ == "__main__":
+RESET_SCOPES = ("derived", "raw", "all")
+
+
+def run() -> None:
+    """Legt alle Tabellen, Indizes und Views an, falls sie fehlen."""
+    init_schema(sql_dirs=SQL_DIRS)
+
+
+def tables_for_scope(scope: str, existing: list[str]) -> list[str]:
+    """Bestehende Tabellen eines Reset-Umfangs in Löschreihenfolge."""
+    if scope not in RESET_SCOPES:
+        raise ValueError(f"Unbekannter Umfang {scope!r}, erlaubt: {', '.join(RESET_SCOPES)}")
+
+    ordered = list(DERIVED_TABLES)
+    if scope in ("raw", "all"):
+        ordered += list(RAW_TABLES)
+    if scope == "all":
+        ordered += list(HISTORY_TABLES)
+        known = set(DERIVED_TABLES + RAW_TABLES + HISTORY_TABLES)
+        ordered += sorted(t for t in existing if t not in known)
+    return [t for t in ordered if t in existing]
+
+
+def reset_schema(scope: str) -> list[str]:
+    """Löscht die Tabellen des Umfangs sowie alle Views und legt das Schema neu an.
+
+    Views werden immer neu angelegt, da sie von den Tabellen abhängen.
+    Liefert die gelöschten Tabellen.
+    """
+    tables = tables_for_scope(scope, list_tables())
+    drop_views(list_views())
+    drop_tables(tables)
     run()
-
+    log.info(f"Schema reset ({scope}): {', '.join(tables) or 'keine Tabellen'}")
+    return tables
