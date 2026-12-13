@@ -16,32 +16,26 @@ class FinanceAdapter:
         self.fx_config = read_json("exchange_rates.json")
 
     def get_trade_data(self, start):
-        """Function extracts all currency converted price data information 
-        and volume data from Yahoo Finance for single ticker
+        """Kurs- und Volumendaten eines Tickers von Yahoo Finance in
+        Originalwährung (F-02.01, Q3): ohne Umrechnung und ohne `.info`.
+        Die Währung steht in `assets.currency` (AP 03).
 
-        :param start: Start date for retrieving stock data for single ticker
+        Ende wie bisher: bis einschließlich des letzten Werktags vor heute
+        (`end` ist bei `yf.download` exklusiv).
+
+        :param start: Startdatum des Abrufs (`base_start`)
         :type start: String
-        :return: Dataframe with all price and volume data information. 
+        :return: Yahoo-Spalten (`Open`, `High`, `Low`, `Close`, `Adj Close`,
+            `Volume`), Index = Datum; leer, wenn Yahoo nichts liefert
         :rtype: Dataframe
         """
         last_bday = get_last_business_day()
         end = pd.to_datetime(last_bday) + pd.offsets.BDay(1)
-        quotes = self._download_data(
+        return self._download_data(
             ticker=self.tick,
             start=start,
             end=end
         )
-        if quotes.empty:
-            logging.error(f"No quote data available for ticker {self.tick}")
-        try:
-            currency = yf.Ticker(self.tick).info["currency"]
-        except KeyError:
-            logging.error(f"Currency information error for ticker {self.tick}")
-            return quotes
-        base_currency = self.fx_config["base_currency"]
-        if not currency == base_currency:
-            quotes = self._quote_converter(quotes, currency)
-        return quotes
     
     def get_last_quote(self):
         actual_date = datetime.now()
@@ -223,25 +217,19 @@ class FinanceAdapter:
         return data
 
     def _download_data(self, ticker, start, end):
-        if end is None:
-            data = yf.download(
-                tickers=ticker,
-                start=start,
-                progress=False,
-                interval="1d",
-                ignore_tz=True,
-                auto_adjust=False
-            )
-        else:
-            data = yf.download(
-                tickers=ticker,
-                start=start,
-                end=end,
-                progress=False,
-                interval="1d",
-                ignore_tz=True,
-                auto_adjust=False
-            )
-        data = data.droplevel("Ticker", axis=1)
+        """Einzelabruf eines Tickers mit einstufigen Spalten; `end=None` = bis heute.
+        Eine leere Antwort ergibt ein leeres DataFrame (keine Ausnahme)."""
+        data = yf.download(
+            tickers=ticker,
+            start=start,
+            end=end,
+            progress=False,
+            interval="1d",
+            ignore_tz=True,
+            auto_adjust=False,
+            multi_level_index=False
+        )
+        if data is None:
+            return pd.DataFrame()
         return data
     

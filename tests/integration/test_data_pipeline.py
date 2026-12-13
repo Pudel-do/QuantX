@@ -118,6 +118,27 @@ def test_step_failure_marks_run_failed(test_db, test_settings):
     assert row["status"] == "failed" and row["finished_at"] is not None
 
 
+def test_raw_prices_stored_in_original_currency(test_db, fake_sources, test_settings, monkeypatch):
+    """AP 04 (F-02.01, F-03.01, Q3): ein USD-Asset wird ohne Umrechnung gespeichert."""
+    from run_pipeline import run_data_pipeline
+
+    usd_info = lambda self: {"longName": "x", "shortName": "x", "currency": "USD", "quoteType": "ETF"}
+    monkeypatch.setattr(FakeFinanceAdapter, "get_stock_infos", usd_info)
+    run_data_pipeline(test_settings)
+
+    expected = fake_prices(TEST_TICKERS[0])
+    stored = pd.read_sql(
+        "SELECT a.currency, r.date, r.open, r.high, r.low, r.close, r.adj_close, r.volume "
+        "FROM raw_prices r JOIN assets a USING (asset_id) WHERE a.ticker = :t ORDER BY r.date",
+        test_db, params={"t": TEST_TICKERS[0]},
+    )
+    assert stored["currency"].unique().tolist() == ["USD"]
+    assert stored["date"].tolist() == expected.index.strftime("%Y-%m-%d").tolist()
+    for col, yf_col in [("open", "Open"), ("high", "High"), ("low", "Low"),
+                        ("close", "Close"), ("adj_close", "Adj Close"), ("volume", "Volume")]:
+        np.testing.assert_allclose(stored[col], expected[yf_col], err_msg=col)
+
+
 def test_missing_asset_data_does_not_abort(test_db, fake_sources, test_settings, caplog):
     from run_pipeline import run_data_pipeline
 

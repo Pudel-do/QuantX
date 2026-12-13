@@ -4,11 +4,10 @@ import pandas as pd
 
 from core.finance_adapter import FinanceAdapter
 from db.repositories.assets import AssetRepository
-from misc.schema_utils import upsert
+from db.repositories.prices import PriceRepository
 
 log = logging.getLogger(__name__)
 
-RAW_PRICE_KEYS = ["asset_id", "date"]
 YF_COLUMNS = {
     "High": "high",
     "Low": "low",
@@ -20,7 +19,8 @@ YF_COLUMNS = {
 
 
 def fetch_prices(ticker, start):
-    """Abruf eines Assets; fehlende Daten oder Abruffehler → None (protokolliert, Q17e)."""
+    """Einzelabruf eines Assets in Originalwährung (Q3); fehlende Daten oder
+    Abruffehler → None (protokolliert, Q17e). Kein Sammelabruf (Entscheidung AP 04)."""
     try:
         prices = FinanceAdapter(ticker).get_trade_data(start)
     except Exception:
@@ -42,9 +42,10 @@ def to_raw_prices(prices, asset_id):
 
 def run(settings):
     start = settings.data.base_start.isoformat()
+    repository = PriceRepository()
     for ticker, asset_id in AssetRepository().get_ticker_ids().items():
         prices = fetch_prices(ticker, start)
         if prices is None:
             continue
-        n = upsert("raw_prices", RAW_PRICE_KEYS, to_raw_prices(prices, asset_id))
+        n = repository.upsert_raw(to_raw_prices(prices, asset_id))
         log.info(f"Upserted {n} raw prices for {ticker}")

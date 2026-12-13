@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-12 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-13 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -93,7 +93,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ✅ | `pytest` 101 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `5b46489`) |
 | 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ✅ | `pytest` 120 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `9fbbf9d`) |
 | 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ✅ | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); vom Nutzer abgenommen 2026-12-12 (Commit `4cdba6b`) |
-| 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ⏳ | – |
+| 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | 🧪 | `pytest` 149 grün (2026-12-13); Abnahme durch den Nutzer offen |
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ⏳ | – |
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ⏳ | – |
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ⏳ | – |
@@ -245,4 +245,49 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 - **Regel für die Abnahmen:** Vor jedem Start von `app.py` die vorherige Instanz beenden (Terminal schließen; Strg+C reicht wegen des Server-Threads eventuell nicht), besonders nach einem Neuaufbau des Schemas. Prüfen mit `netstat -ano | findstr :8050`; nur ein Prozess darf lauschen.
 - **Vorgemerkt für AP 12** (Dashboard-Grundgerüst, `app.py`): beim Start prüfen, ob Port 8050 schon belegt ist, und dann mit Hinweis abbrechen. Das ist eine technische Ergänzung und wird bei der Vorbereitung von AP 12 bestätigt.
 
-**Nächster Schritt:** Neue Sitzung, Einstieg nach Abschnitt 1 (Liste ab Phase 5). AP 04 vorbereiten (Steckbrief, offene Fragen), Freigabe abwarten. Für AP 04/06 zu beachten: IWDA.L notiert laut Testabruf in `USD`.
+**Nächster Schritt:** AP 04 (siehe unten).
+
+### AP 04 – Rohpreise in Originalwährung · 🧪 umgesetzt 2026-12-13, Abnahme offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-13):**
+1. Optimierungskandidat „alle Ticker in einem `yf.download`“ wird **nicht** umgesetzt. Begründung [V] (`yfinance/multi.py`, 0.2.61): Auch der Sammelabruf schickt eine Anfrage je Ticker (`_download_one` in Threads), spart also keine Anfragen. Fehler je Ticker fängt yfinance selbst ab und legt sie nur in der internen Struktur `shared._ERRORS` ab. Die gemeinsame Datumsachse erzeugt leere Zeilen, die von gelieferten leeren Zeilen nicht mehr zu unterscheiden sind (Q18b). Das widerspricht der Fehlererkennung je Asset (Q17e), die dauerhaft gilt. Vorgemerkt, nur falls die Laufzeit mit dem Universum spürbar wächst: Einzelabrufe parallel in der Pipeline, mit Fehlerbehandlung je Asset (eigener Kandidat nach Regel 8).
+2. Einmaliger Neuaufbau mit `reset-schema --raw` vor dem ersten Lauf, damit keine EUR-Zeilen in `raw_prices` übrig bleiben. `assets`, `stock_infos` und `pipeline_runs` bleiben erhalten (Q20n).
+3. `db/repositories/prices.py` bekommt vorerst nur das Schreiben. Das Lesen der Rohpreise (`process_prices.read_prices`) zieht mit AP 07 dorthin um.
+
+**Geänderte und neue Dateien:**
+- `core/finance_adapter.py`: `get_trade_data(start)` liefert die Yahoo-Daten in Originalwährung, ohne `.info` und ohne `_quote_converter`. Das Enddatum ist unverändert: bis einschließlich des letzten Werktags vor heute. `_download_data` ruft einen einzelnen Ticker mit `multi_level_index=False` ab (statt `droplevel`); eine leere Antwort ergibt ein leeres DataFrame. `_quote_converter`, `get_last_quote`, `_fundamental_converter` und `exchange_rates.json` bleiben für den Altcode unverändert (Ablösung in AP 06, 07 und 16).
+- neu `db/repositories/prices.py`: `PriceRepository.upsert_raw(df)` mit Schlüssel (`asset_id`, `date`).
+- `pipeline/ingest_raw_prices.py`: schreibt über `PriceRepository`. Einzelabruf und Fehlerbehandlung je Asset sind unverändert.
+- Tests: neu `tests/unit/test_raw_prices.py`, ergänzt `tests/integration/test_data_pipeline.py`.
+
+**Ersetzte Altteile:** `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data` (funktional durch `ingest_raw_prices` und `raw_prices` abgelöst; Löschung in AP 16). `misc/utils.rename_yfcolumns` ist durch `YF_COLUMNS` in `pipeline/ingest_raw_prices.py` ersetzt und bleibt nur für den Altcode bis AP 16. Das zweite `.info` je Asset (Währung in `get_trade_data`) entfällt; damit gibt es nur noch das eine `.info` aus AP 03 (Q11, Befund 9.4). `misc/utils.get_business_day`/`get_last_business_day` bleiben unverändert, weil `core/models.py` und der Altcode sie noch nutzen.
+
+**Übergang bis AP 07:** `process_prices` rechnet unverändert auf `adj_close`, jetzt aber in Originalwährung. NFLX, MSFT und IWDA.L notieren in USD, deshalb zeigt das Dashboard Renditen ohne Wechselkurseffekt (Regel 6).
+
+**Tests (2026-12-13):** `pytest` → 149 bestanden (9 neu), auch mit `slow`.
+- U (gefälschtes `yf.download`; `yf.Ticker` lässt den Test fehlschlagen, Test-Ticker):
+  - Eine USD-Antwort bleibt unverändert.
+  - Genau ein Abruf mit `auto_adjust=False`, `multi_level_index=False` und dem bisherigen Enddatum.
+  - Eine leere Antwort und `None` ergeben ein leeres DataFrame.
+  - Fehlende Daten und Abruffehler werden je Ticker protokolliert, einschließlich Fehlertext.
+  - Die Spalten werden ohne Wertänderung zugeordnet (`volume = 0` bleibt).
+  - `upsert_raw` übernimmt ein geändertes `adj_close` und lässt andere Assets unberührt.
+- I: Ein Asset mit `currency = USD` landet nach einem Datenlauf mit allen sechs Wertspalten genau wie geliefert in `raw_prices`. Weiter gültig aus AP 02: Rückwirkende Anpassungen werden übernommen; ein Asset ohne Daten bricht den Lauf nicht ab.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 149 bestanden.
+2. Laufende Instanz von `app.py` beenden (`netstat -ano | findstr :8050` → kein Prozess).
+3. `.venv/Scripts/python.exe run_maintenance.py reset-schema --raw`, Bestätigung `raw` (Entscheidung 2).
+4. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`, je Ticker „Upserted … raw prices“.
+5. Prüfabfrage (schreibgeschützt), letzter Kurs je Asset:
+   ```sql
+   SELECT a.ticker, a.currency, r.date, r.close, r.adj_close
+   FROM raw_prices r JOIN assets a USING (asset_id)
+   WHERE r.date = (SELECT MAX(date) FROM raw_prices WHERE asset_id = r.asset_id);
+   ```
+   → `close` entspricht dem Schlusskurs auf Yahoo in **USD** (MSFT, NFLX, IWDA.L), nicht dem niedrigeren EUR-Wert.
+6. Nach dem Neuaufbau ist die Historie erhalten: `SELECT COUNT(*) FROM stock_infos;` > 0 und `SELECT COUNT(*) FROM pipeline_runs;` enthält die früheren Läufe. Dazu `SELECT ticker, asset_id FROM assets;` → dieselben IDs wie vor dem Neuaufbau.
+7. `SELECT a.ticker, COUNT(*), MIN(r.date), MAX(r.date) FROM raw_prices r JOIN assets a USING (asset_id) GROUP BY a.ticker;` → je Ticker ab `base_start` (erster Handelstag) bis zum letzten Werktag vor heute.
+8. `.venv/Scripts/python.exe app.py` → Dashboard startet. Die Market-Sektion zeigt Renditen in Originalwährung (Übergang bis AP 07).
+
+**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 05 vorbereiten (Fundamentaldaten roh).
