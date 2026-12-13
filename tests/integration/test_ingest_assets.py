@@ -162,6 +162,14 @@ def test_benchmark_change_moves_flag(test_db, yahoo, settings_factory):
     assert df["benchmark_flag"].to_dict() == {T1: 0, T2: 1, BENCH: 0}
 
 
+def test_ticker_ids_without_benchmark(test_db, yahoo, settings_factory):
+    """Q20o: Fundamentaldaten nutzen die Asset-Liste ohne Benchmark."""
+    run(settings_factory([T1, T2], bench=BENCH))
+    repo = AssetRepository()
+    assert set(repo.get_ticker_ids()) == {T1, T2, BENCH}
+    assert set(repo.get_ticker_ids(exclude_benchmark=True)) == {T1, T2}
+
+
 def test_forecast_flag_from_list_only(test_db, yahoo, settings_factory):
     run(settings_factory([T1, T2], forecast=[T1, T2]))
     run(settings_factory([T1, T2], forecast=[T2]))

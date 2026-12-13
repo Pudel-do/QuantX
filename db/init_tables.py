@@ -26,6 +26,7 @@ DERIVED_TABLES: tuple[str, ...] = (
 )
 RAW_TABLES: tuple[str, ...] = (
     "raw_prices",
+    "fundamentals_raw",
 )
 # Stammdaten: `asset_id` ist Bezugspunkt aller Historientabellen und wird daher
 # nur mit --all gelöscht (Q20n, P-05). Strukturänderungen an `assets` erfolgen

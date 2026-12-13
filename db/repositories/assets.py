@@ -20,10 +20,13 @@ class AssetRepository:
             rows = conn.execute(text("SELECT ticker FROM assets ORDER BY ticker")).fetchall()
         return [r[0] for r in rows]
 
-    def get_ticker_ids(self) -> dict[str, int]:
-        """Zuordnung Ticker → `asset_id` für alle Assets."""
+    def get_ticker_ids(self, exclude_benchmark: bool = False) -> dict[str, int]:
+        """Zuordnung Ticker → `asset_id` für alle Assets, auf Wunsch ohne Benchmark (Q20o)."""
+        sql = "SELECT ticker, asset_id FROM assets"
+        if exclude_benchmark:
+            sql += " WHERE benchmark_flag = false"
         with get_engine().connect() as conn:
-            rows = conn.execute(text("SELECT ticker, asset_id FROM assets ORDER BY ticker")).fetchall()
+            rows = conn.execute(text(sql + " ORDER BY ticker")).fetchall()
         return {ticker: asset_id for ticker, asset_id in rows}
 
     def upsert_master_data(self, df: pd.DataFrame) -> None:

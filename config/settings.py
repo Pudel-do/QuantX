@@ -194,7 +194,14 @@ PARAMETER_SPEC: dict[str, Any] = {
 
 CONSTANT_SPEC: dict[str, Any] = {
     "dashboard": "object",
-    "fundamentals": "object",
+    # FMP-Endpunkte in Abrufreihenfolge (bei doppelter Kennzahl gewinnt die erste
+    # Quelle, wie `main`) und die gespeicherten Kennzahlen (Q10c, AP 05)
+    "fundamentals": {
+        "income": "str",
+        "balance_sheet": "str",
+        "cashflow": "str",
+        "measures": ("list", "str"),
+    },
     "port_keys": "object",
 }
 
@@ -392,6 +399,13 @@ def validate_constants(constants: Any) -> list[str]:
     if not isinstance(constants, dict):
         return [f"constant.json: erwartet Objekt, gefunden {type(constants).__name__}"]
     _check_keys(constants, CONSTANT_SPEC, "constant.json", errors)
+    fundamentals = constants.get("fundamentals")
+    measures = fundamentals.get("measures") if isinstance(fundamentals, dict) else None
+    if isinstance(measures, list):
+        if not measures:
+            errors.append("constant.json.fundamentals.measures: Liste darf nicht leer sein")
+        elif len(set(map(str, measures))) != len(measures):
+            errors.append("constant.json.fundamentals.measures: Kennzahlen doppelt")
     return errors
 
 

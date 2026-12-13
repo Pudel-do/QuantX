@@ -1,3 +1,4 @@
+import os
 import pandas as pd
 import numpy as np
 import yfinance as yf
@@ -9,6 +10,15 @@ from alpha_vantage.fundamentaldata import FundamentalData
 from datetime import datetime
 from bs4 import BeautifulSoup
 from misc.utils import *
+
+FMP_BASE_URL = "https://financialmodelingprep.com/stable"
+FMP_API_KEY_VAR = "API_KEY_FMP"
+FMP_TIMEOUT_SECONDS = 30
+
+
+class FmpRequestError(Exception):
+    """Verbindungsfehler beim FMP-Abruf; Meldung ohne URL und API-Key."""
+
 
 class FinanceAdapter:
     def __init__(self, tick):
@@ -80,22 +90,29 @@ class FinanceAdapter:
         return stock_infos
     
     def get_fundamental(self, fd_kpi):
-        """Function extracts converted fundamental stock data from FMP
+        """Fundamentaldaten eines FMP-Endpunkts in Berichtswährung (F-14.01, Q3):
+        unveränderte Antwort, ohne Umrechnung (diese folgt in AP 06 über `fx_rates`).
 
-        :param fd_kpi: Considered fundamental KPI. 
-        Can be <income>, <balance_sheet> or <cashflow>
+        :param fd_kpi: FMP-Endpunkt aus `constant.json["fundamentals"]`
         :type fd_kpi: String
-        :return: Daframe contaiing fundamental stock data. 
-        If no fundamental data was extracted, the dataframe is empty
-        :rtype: Dataframe
+        :return: Datensätze der Antwort (je Berichtsperiode ein Dict); leer,
+            wenn FMP nichts liefert
+        :rtype: List
+        :raises FmpRequestError: Verbindungsfehler, ohne URL und API-Key
         """
-        fd_list = self._establish_fmb_connection(fd_kpi=fd_kpi)
-        fd_list_converted = self._fundamental_converter(fd_list=fd_list)
-        fd = pd.DataFrame(fd_list_converted)
-        if not fd.empty:
-            fd.set_index("date", inplace=True)
-            fd.index = pd.to_datetime(fd.index).normalize()
-        return fd
+        return self._establish_fmb_connection(fd_kpi=fd_kpi)
+
+    @staticmethod
+    def has_fmp_api_key():
+        """True, wenn der FMP-API-Key in der Umgebung gesetzt ist (Wert wird nie ausgegeben)."""
+        return bool(os.getenv(FMP_API_KEY_VAR))
+
+    @staticmethod
+    def mask_secret(message):
+        """Ersetzt den FMP-API-Key in einem Text durch *** (CLAUDE.md §7)."""
+        api_key = os.getenv(FMP_API_KEY_VAR)
+        message = str(message)
+        return message.replace(api_key, "***") if api_key else message
     
     def get_company_name(self):
         """Function returns company name for given tick
@@ -109,24 +126,43 @@ class FinanceAdapter:
         return name
 
     def _establish_fmb_connection(self, fd_kpi):
-        """Function connects to FMP via API call. If quarterly 
-        fundamental data is needed, set period to <quarter>
+        """Abruf eines FMP-Endpunkts (jährlich, ohne `period`-Parameter, Q10a).
 
-        :param fd_kpi: String which fundamental data to download
+        - Status ≠ 200 (z. B. 402 für nicht abgedeckte Ticker) oder eine Antwort,
+          die keine Liste ist (Fehlermeldung als Objekt) → protokolliert, leere Liste.
+        - Verbindungsfehler → `FmpRequestError` ohne URL; der API-Key steht nie
+          in Meldungen (CLAUDE.md §7).
+
+        :param fd_kpi: FMP-Endpunkt
         :type fd_kpi: String
-        :return: Raw fundamental data for given stock
-        :rtype: Json file
+        :return: Datensätze der Antwort
+        :rtype: List
         """
-        api_key = os.getenv("API_KEY_FMP")
-        url = f"https://financialmodelingprep.com/stable/{fd_kpi}?symbol={self.tick}&apikey={api_key}"
-        response = requests.get(url)
-        #fd_list = response.json()
-        if response.status_code == 200:
-            fd_list = response.json()
-            return fd_list
-        else:
-            logging.warning(f"FMP conenction failed for ticker {self.tick}")
+        try:
+            response = requests.get(
+                f"{FMP_BASE_URL}/{fd_kpi}",
+                params={"symbol": self.tick, "apikey": os.getenv(FMP_API_KEY_VAR)},
+                timeout=FMP_TIMEOUT_SECONDS,
+            )
+        except requests.RequestException as exc:
+            raise FmpRequestError(
+                f"FMP request {fd_kpi} for {self.tick} failed: {type(exc).__name__}"
+            ) from None
+        if response.status_code != 200:
+            logging.warning(
+                f"FMP request {fd_kpi} for {self.tick} returned status {response.status_code}"
+            )
             return []
+        try:
+            body = response.json()
+        except ValueError:
+            logging.warning(f"FMP request {fd_kpi} for {self.tick} returned no JSON")
+            return []
+        if not isinstance(body, list):
+            message = self.mask_secret(body)[:200]
+            logging.warning(f"FMP request {fd_kpi} for {self.tick} returned no data: {message}")
+            return []
+        return body
         
     def _fundamental_converter(self, fd_list):
         """Converts fundamental data values to defined base currency. 

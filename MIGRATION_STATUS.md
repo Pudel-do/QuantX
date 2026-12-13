@@ -93,8 +93,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 01 | Fundament: Konfiguration, Einstiegspunkte, Schema-Initialisierung, Tests | F-X.01, F-X.05, F-X.06, F-X.07, F-X.08 | Parameter `env`, `sma_short`/`sma_long`, `refit_epochs`, globale Modellparameter; `db/init_tables.py`, `misc/schema_utils.drop_all_tables`/`init_schema`, Import-Nebeneffekte | ✅ | `pytest` 101 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `5b46489`) |
 | 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ✅ | `pytest` 120 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `9fbbf9d`) |
 | 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ✅ | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); vom Nutzer abgenommen 2026-12-12 (Commit `4cdba6b`) |
-| 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | 🧪 | `pytest` 149 grün (2026-12-13); Abnahme durch den Nutzer offen |
-| 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ⏳ | – |
+| 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ✅ | `pytest` 149 grün (2026-12-13, auch durch den Nutzer); vom Nutzer abgenommen 2026-12-13 (Commit `629dd5c`) |
+| 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | 🧪 | `pytest` 180 grün (2026-12-13, inkl. Q20o); Abnahme durch den Nutzer offen |
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ⏳ | – |
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ⏳ | – |
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ⏳ | – |
@@ -146,7 +146,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 5. `.venv/Scripts/python.exe app.py` → Dashboard startet wie bisher (Market-Sektion).
 6. Optional: `.venv/Scripts/python.exe run_maintenance.py reset-schema --derived` und die Abfrage mit einer falschen Eingabe beantworten → „Abgebrochen, nichts geändert.“
 
-**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `5b46489` durch den Nutzer.
+**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `5b46489` durch den Nutzer. Hinweis: `pytest` (Punkt 1) durch den Nutzer nicht separat ausgeführt; abgedeckt durch den Lauf mit 149 bestandenen Tests vom 2026-12-13.
 
 **Nächster Schritt:** AP 02 (siehe unten).
 
@@ -188,7 +188,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 6. `SELECT asset_id, COUNT(*) FROM price_features GROUP BY asset_id;` entspricht `SELECT asset_id, COUNT(*) FROM raw_prices GROUP BY asset_id;` (je Asset gleiche Zeilenzahl, keine veralteten Zeilen).
 7. `.venv/Scripts/python.exe app.py` → Dashboard startet wie bisher.
 
-**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `9fbbf9d` durch den Nutzer.
+**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `9fbbf9d` durch den Nutzer. Hinweis: `pytest` (Punkt 1) durch den Nutzer nicht separat ausgeführt; abgedeckt durch den Lauf mit 149 bestandenen Tests vom 2026-12-13.
 
 **Nächster Schritt:** AP 03 (siehe unten).
 
@@ -236,7 +236,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 5. `SELECT a.ticker, s.as_of_date, s.measure, s.value FROM stock_infos s JOIN assets a USING (asset_id);` → `trailingPE`/`forwardPE` für NFLX und MSFT, für IWDA.L nur `trailingPE`; Stichtag = heutiges UTC-Datum.
 6. `.venv/Scripts/python.exe app.py` → Market-Sektion zeigt die Kurznamen (Übergang, Entscheidung 6).
 
-**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `4cdba6b` durch den Nutzer.
+**Abnahme (2026-12-12):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `4cdba6b` durch den Nutzer. Hinweis: `pytest` (Punkt 1) durch den Nutzer nicht separat ausgeführt; abgedeckt durch den Lauf mit 149 bestandenen Tests vom 2026-12-13.
 
 **Hinweis aus der Abnahme – Slider-Fehler durch doppelte Dashboard-Instanz (2026-12-12, geklärt):**
 - Beim Verschieben des Zeitraum-Sliders kam sofort `sqlite3.OperationalError: no such column: a.name`, mit der **alten** Abfrage (`a.name`, `a.active_flag`).
@@ -247,7 +247,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Nächster Schritt:** AP 04 (siehe unten).
 
-### AP 04 – Rohpreise in Originalwährung · 🧪 umgesetzt 2026-12-13, Abnahme offen
+### AP 04 – Rohpreise in Originalwährung · ✅ abgenommen 2026-12-13 (Commit `629dd5c`)
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-13):**
 1. Optimierungskandidat „alle Ticker in einem `yf.download`“ wird **nicht** umgesetzt. Begründung [V] (`yfinance/multi.py`, 0.2.61): Auch der Sammelabruf schickt eine Anfrage je Ticker (`_download_one` in Threads), spart also keine Anfragen. Fehler je Ticker fängt yfinance selbst ab und legt sie nur in der internen Struktur `shared._ERRORS` ab. Die gemeinsame Datumsachse erzeugt leere Zeilen, die von gelieferten leeren Zeilen nicht mehr zu unterscheiden sind (Q18b). Das widerspricht der Fehlererkennung je Asset (Q17e), die dauerhaft gilt. Vorgemerkt, nur falls die Laufzeit mit dem Universum spürbar wächst: Einzelabrufe parallel in der Pipeline, mit Fehlerbehandlung je Asset (eigener Kandidat nach Regel 8).
@@ -290,4 +290,87 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 7. `SELECT a.ticker, COUNT(*), MIN(r.date), MAX(r.date) FROM raw_prices r JOIN assets a USING (asset_id) GROUP BY a.ticker;` → je Ticker ab `base_start` (erster Handelstag) bis zum letzten Werktag vor heute.
 8. `.venv/Scripts/python.exe app.py` → Dashboard startet. Die Market-Sektion zeigt Renditen in Originalwährung (Übergang bis AP 07).
 
-**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 05 vorbereiten (Fundamentaldaten roh).
+**Abnahme (2026-12-13):** Checkliste vom Nutzer vollständig ausgeführt (`pytest` 149 bestanden, Punkte 2–8 erfolgreich); Commit `629dd5c` durch den Nutzer.
+
+**Nächster Schritt:** AP 05 (siehe unten).
+
+### AP 05 – Fundamentaldaten roh · 🧪 umgesetzt 2026-12-13, Abnahme offen
+
+**Testabruf FMP (Nutzer, 2026-12-13, 6 Anfragen):**
+- MSFT liefert für alle drei Endpunkte Status 200 mit 5 Zeilen (Geschäftsjahre 2022-06-30 bis 2026-06-30), `period` = `FY`, `reportedCurrency` = `USD`. Alle Werte der konfigurierten Kennzahlen sind numerisch, und alle 9 Kennzahlen werden gefunden.
+- `accountsPayables` steht in der **Cashflow-Rechnung** (Veränderung der Verbindlichkeiten); die Bilanz führt `accountPayables`. Die Vermutung B4, der Name sei falsch, ist damit widerlegt: keine Abweichung, `constant.json` unverändert.
+- `netIncome` kommt in GuV und Cashflow vor.
+- IWDA.L liefert für alle Endpunkte Status 402 ohne JSON (nicht im Tarif) und wird als „keine Daten“ protokolliert.
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-13, jeweils Empfehlung):**
+1. F1: Ein fehlender oder nicht numerischer Wert ergibt keine Zeile und einen Logeintrag (wie A-02). Daher `value REAL NOT NULL` (MIGRATION_PLAN Kap. 2 ergänzt).
+2. F2: `period` stammt aus der FMP-Antwort. Ein Datensatz mit unbekannter Periode oder ungültigem Datum wird verworfen und protokolliert.
+3. F3: Fehlt der API-Key, gibt es einen einzigen Fehlereintrag, der Schritt überspringt alle Assets und der Lauf endet weiter mit `success`.
+4. F4: Bei einer doppelten Kennzahl gewinnt die erste Quelle in der Reihenfolge GuV → Bilanz → Cashflow (wie `main`). Die Duplikate werden vor dem Upsert entfernt.
+5. **Nachtrag nach der Umsetzung → Q20o:** keine Fundamentaldaten für die Benchmark (`benchmark_flag = true`), weil sie nur für die Portfolioanalyse relevant ist. Präzisiert Q10d/Q17a; FUNCTION_MATRIX F-14.01 und A-05 angepasst. Umgesetzt über `AssetRepository.get_ticker_ids(exclude_benchmark=True)`.
+
+**Geänderte und neue Dateien:**
+- `core/finance_adapter.py`:
+  - `get_fundamental(fd_kpi)` liefert die unveränderte FMP-Antwort (Liste von Datensätzen), ohne `_fundamental_converter`.
+  - `_establish_fmb_connection` übergibt den Key über `params` und nutzt einen Timeout von 30 s.
+  - Ein Status ≠ 200, eine Antwort ohne JSON und eine Antwort, die keine Liste ist, ergeben jeweils eine leere Liste und einen Logeintrag.
+  - Ein Verbindungsfehler wird als `FmpRequestError` weitergegeben, ohne URL und ohne Originalmeldung.
+  - Neu sind `has_fmp_api_key()` und `mask_secret()`, die den Key in Texten durch `***` ersetzt (CLAUDE.md §7).
+  - `_fundamental_converter` bleibt ungenutzt bis zur Ablösung in AP 06.
+- neu `sql/schema/07_fundamentals_raw.sql`: Kap. 2 mit CHECK auf `period`, `value` NOT NULL, FK auf `assets`.
+- neu `db/repositories/fundamentals.py`: `FundamentalsRepository.upsert_raw`.
+- neu `pipeline/ingest_fundamentals.py`:
+  - Abruf für alle Assets ohne Benchmark (Q20o); nur die konfigurierten Kennzahlen im Langformat.
+  - Ein fehlgeschlagener Endpunkt wird protokolliert, ohne Traceback und mit maskiertem Key; die anderen Endpunkte werden weiter genutzt.
+  - Ein Asset ohne Daten wird protokolliert und übersprungen. Am Ende steht eine Zusammenfassung „Fundamentals loaded for x of y assets“.
+- `db/init_tables.py`: `fundamentals_raw` in `RAW_TABLES` (wird von `--raw` erfasst).
+- `run_pipeline.py`: Schritt `INGEST FUNDAMENTALS` nach `INGEST RAW PRICES` (Q18h).
+- `config/settings.py`: `constant.json["fundamentals"]` wird geprüft. Drei Endpunkte als Text, `measures` als nicht leere Liste von Texten ohne Doppelte, unbekannte Schlüssel werden abgelehnt.
+- Tests:
+  - `tests/conftest.py` entfernt für jeden Test `API_KEY_FMP` aus der Umgebung und lässt jeden Aufruf von `requests.get` fehlschlagen. So erreichen Tests FMP nie (6.4).
+  - neu `tests/unit/test_fundamentals.py`; ergänzt `tests/integration/test_data_pipeline.py` (gefälschter FMP-Abruf, `fundamentals_raw` im Idempotenz-Vergleich).
+
+**Ersetzte Altteile:** `GetAndProcessData.get_fundamentals` (funktional durch `ingest_fundamentals` ersetzt; Löschung in AP 16; wegen des geänderten Rückgabetyps von `get_fundamental` nicht mehr lauffähig, gewollt nach Kap. 6.3). `drop_duplicate_fundamental_cols` ist durch den PK und F4 ersetzt (Löschung in AP 16).
+
+**Tests (2026-12-13):** `pytest` → 180 bestanden (31 neu), auch mit `slow`.
+- U Umformung:
+  - Nur konfigurierte Kennzahlen werden übernommen, in Berichtswährung.
+  - `period` kommt aus der Antwort.
+  - Datensätze mit unbekannter Periode oder ungültigem Datum werden verworfen.
+  - Fehlende, nicht numerische, NaN-, Inf- und boolesche Werte ergeben keine Zeile.
+  - `netIncome` bekommt den GuV-Wert.
+- U Adapter:
+  - Die Antwort kommt unverändert zurück; der Key steht in `params`, nicht in der URL; der Timeout ist gesetzt.
+  - Status 402, Antwort ohne JSON und Fehlermeldung als Objekt ergeben eine leere Liste, und der Key steht nicht im Log.
+  - Ein Verbindungsfehler wird ohne URL und Key weitergegeben.
+  - `mask_secret` ersetzt den Key.
+- U Schritt: Ein fehlgeschlagener Endpunkt wird protokolliert, die anderen bleiben erhalten. Ohne API-Key gibt es keinen Abruf und einen Fehlereintrag.
+- U Konfiguration: sechs Fehlerfälle; die Vorlage ist gültig.
+- I `AssetRepository.get_ticker_ids(exclude_benchmark=True)` liefert alle Assets außer der Benchmark.
+- I Datenlauf mit gefälschtem FMP:
+  - Die Benchmark wird bei FMP nie angefragt (Q20o); ein Asset ohne Daten bricht nicht ab.
+  - Ein zweiter Lauf ist idempotent, ein geänderter Wert wird per Upsert übernommen, die Zeilenzahl bleibt gleich.
+  - Die Schrittfolge entspricht Q18h.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 180 bestanden.
+2. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`. Ein Neuaufbau ist nicht nötig, die Tabelle entsteht über `CREATE … IF NOT EXISTS`. Im Log erwartet:
+   - START/SUCCESS INGEST FUNDAMENTALS
+   - „Upserted 45 fundamental values for MSFT“ und für NFLX (5 Jahre × 9 Kennzahlen, soweit FMP liefert)
+   - **keine** FMP-Zeile für IWDA.L (Benchmark wird nicht angefragt, Q20o)
+   - „Fundamentals loaded for 2 of 2 assets“
+3. Prüfabfrage (schreibgeschützt):
+   ```sql
+   SELECT a.ticker, f.period, f.reported_currency, COUNT(*) AS n,
+          COUNT(DISTINCT f.measure) AS kennzahlen, MIN(f.report_date), MAX(f.report_date)
+   FROM fundamentals_raw f JOIN assets a USING (asset_id) GROUP BY a.ticker, f.period, f.reported_currency;
+   ```
+   → MSFT und NFLX: `FY`, `USD`, 9 Kennzahlen, etwa 5 Berichtsjahre; keine Zeile für IWDA.L.
+4. Stichprobe `netIncome`: `SELECT report_date, value FROM fundamentals_raw f JOIN assets a USING (asset_id) WHERE a.ticker = 'MSFT' AND measure IN ('netIncome', 'revenue') ORDER BY report_date, measure;` → Die Werte entsprechen dem Jahresabschluss in USD (nicht umgerechnet).
+5. Die Konsolenausgabe des Laufs enthält den API-Key nicht (das Logging schreibt nur in die Konsole). Zum Prüfen in der Ausgabe nach den ersten Zeichen des Keys suchen, ohne den Key selbst weiterzugeben. Die FMP-Zeilen zeigen nur Endpunkt, Ticker und Status.
+6. Zweiter Lauf `run_pipeline.py` → die Abfrage aus Punkt 3 liefert dieselbe Zeilenzahl (Upsert, keine Kopien).
+7. `.venv/Scripts/python.exe app.py` startet wie nach AP 04 (vorherige Instanz beenden). Fundamentaldaten zeigt das Dashboard erst ab AP 15.
+
+**Hinweis Tarif:** Je Lauf fallen 3 FMP-Anfragen je Asset ohne Benchmark an, also heute 6. Im kostenlosen Tarif sind wenige hundert Anfragen pro Tag möglich [A]. Bei einem deutlich wachsenden Universum ist das zu beachten.
+
+**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 06 vorbereiten (FX-Kurse und Fundamentaldaten in EUR). Dafür ist ein Testabruf der Regel-Ticker `<Währung>EUR=X` vorgesehen.

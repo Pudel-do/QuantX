@@ -1,7 +1,7 @@
 """Gemeinsame Fixtures (F-X.08, Q20h c).
 
-- Jeder Test läuft ohne DB-Umgebung aus der `.env`; die Engine wird vor und
-  nach jedem Test zurückgesetzt.
+- Jeder Test läuft ohne DB-Umgebung und ohne FMP-API-Key aus der `.env`; die
+  Engine wird vor und nach jedem Test zurückgesetzt.
 - Schutzprüfung (autouse): Jeder Versuch, eine Engine auf `db/data.db`
   (oder nicht SQLite) zu erzeugen, lässt den Test fehlschlagen, bevor eine
   Verbindung entsteht.
@@ -17,12 +17,19 @@ from config.settings import CONFIG_DIR, TEMPLATE_FILE, CONSTANT_FILE, build_sett
 from tests.db_guard import assert_not_production
 
 DB_ENV_VARS = ("DB_TYPE", "SQLITE_PATH", "PG_USER", "PG_PASSWORD", "PG_HOST", "PG_PORT", "PG_DB")
+# Ohne API-Key überspringt der FMP-Schritt alle Assets (AP 05, F3): Tests erreichen FMP nie (6.4).
+SOURCE_ENV_VARS = ("API_KEY_FMP",)
 
 
 @pytest.fixture(autouse=True)
 def _protect_production_db(monkeypatch):
-    for var in DB_ENV_VARS:
+    for var in DB_ENV_VARS + SOURCE_ENV_VARS:
         monkeypatch.delenv(var, raising=False)
+
+    def no_http(*args, **kwargs):
+        raise AssertionError("Tests rufen keine externen Dienste auf (MIGRATION_PLAN 6.4)")
+
+    monkeypatch.setattr("requests.get", no_http)
 
     original_create_engine = db_engine.create_engine
 

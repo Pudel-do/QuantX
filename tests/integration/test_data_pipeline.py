@@ -12,7 +12,7 @@ from sqlalchemy import text
 from config.settings import build_settings
 from tests.regression.reference import TEST_TICKERS
 
-TABLES = ["assets", "raw_prices", "price_features", "return_features"]
+TABLES = ["assets", "raw_prices", "fundamentals_raw", "price_features", "return_features"]
 
 
 def fake_prices(ticker, n=180):
@@ -26,12 +26,43 @@ def fake_prices(ticker, n=180):
     }, index=idx)
 
 
+def fake_fundamentals(ticker, endpoint):
+    """FMP-Antwort im Format von `FinanceAdapter.get_fundamental` (zwei Geschäftsjahre)."""
+    base = 1_000 + sum(map(ord, ticker))
+    measures = {
+        "income-statement": ["revenue", "ebitda", "operatingIncome", "netIncome"],
+        "balance-sheet-statement": ["totalAssets", "retainedEarnings", "totalLiabilities"],
+        "cash-flow-statement": ["accountsPayables", "operatingCashFlow", "netIncome"],
+    }[endpoint]
+    return [
+        {"date": d, "period": "FY", "reportedCurrency": "USD", "symbol": ticker,
+         **{m: base * (i + 1) + k for k, m in enumerate(measures)}}
+        for i, d in enumerate(["2024-06-30", "2025-06-30"])
+    ]
+
+
 class FakeFinanceAdapter:
     failing: set = set()
     empty: set = set()
+    no_fundamentals: set = set()
+    fundamentals_requested: set = set()
 
     def __init__(self, tick):
         self.tick = tick
+
+    @staticmethod
+    def has_fmp_api_key():
+        return True
+
+    @staticmethod
+    def mask_secret(message):
+        return str(message)
+
+    def get_fundamental(self, fd_kpi):
+        FakeFinanceAdapter.fundamentals_requested.add(self.tick)
+        if self.tick in self.no_fundamentals:
+            return []
+        return fake_fundamentals(self.tick, fd_kpi)
 
     def get_stock_infos(self):
         return {"longName": f"{self.tick} long", "shortName": f"{self.tick} short", "currency": "EUR", "quoteType": "ETF"}
@@ -47,11 +78,14 @@ class FakeFinanceAdapter:
 @pytest.fixture
 def fake_sources(monkeypatch):
     import pipeline.ingest_assets
+    import pipeline.ingest_fundamentals
     import pipeline.ingest_raw_prices
 
     FakeFinanceAdapter.failing, FakeFinanceAdapter.empty = set(), set()
+    FakeFinanceAdapter.no_fundamentals, FakeFinanceAdapter.fundamentals_requested = set(), set()
     monkeypatch.setattr(pipeline.ingest_assets, "FinanceAdapter", FakeFinanceAdapter)
     monkeypatch.setattr(pipeline.ingest_raw_prices, "FinanceAdapter", FakeFinanceAdapter)
+    monkeypatch.setattr(pipeline.ingest_fundamentals, "FinanceAdapter", FakeFinanceAdapter)
     return FakeFinanceAdapter
 
 
@@ -64,7 +98,7 @@ def test_settings(template_params, constants):
 
 
 def snapshot(engine):
-    return {t: pd.read_sql(f"SELECT * FROM {t} ORDER BY 1, 2", engine) for t in TABLES}
+    return {t: pd.read_sql(f"SELECT * FROM {t} ORDER BY 1, 2, 3, 4", engine) for t in TABLES}
 
 
 def runs(engine):
@@ -137,6 +171,52 @@ def test_raw_prices_stored_in_original_currency(test_db, fake_sources, test_sett
     for col, yf_col in [("open", "Open"), ("high", "High"), ("low", "Low"),
                         ("close", "Close"), ("adj_close", "Adj Close"), ("volume", "Volume")]:
         np.testing.assert_allclose(stored[col], expected[yf_col], err_msg=col)
+
+
+def test_fundamentals_raw_filled_and_updated(test_db, fake_sources, test_settings, monkeypatch, caplog):
+    """AP 05 (F-14.01, F-14.02): alle Assets ohne Benchmark (Q20o), nur konfigurierte
+    Kennzahlen, Berichtswährung ohne Umrechnung, Upsert; ein Asset ohne Daten bricht nicht ab."""
+    from run_pipeline import run_data_pipeline
+
+    fake_sources.no_fundamentals = {TEST_TICKERS[1]}
+    run_data_pipeline(test_settings)
+
+    df = pd.read_sql(
+        "SELECT a.ticker, f.report_date, f.period, f.measure, f.value, f.reported_currency "
+        "FROM fundamentals_raw f JOIN assets a USING (asset_id)", test_db
+    )
+    measures = test_settings.constants["fundamentals"]["measures"]
+    assert TEST_TICKERS[2] not in fake_sources.fundamentals_requested  # Benchmark nie angefragt (Q20o)
+    assert fake_sources.fundamentals_requested == {TEST_TICKERS[0], TEST_TICKERS[1]}
+    assert set(df["ticker"]) == {TEST_TICKERS[0]}
+    assert len(df) == 2 * len(measures)
+    assert set(df["measure"]) == set(measures)
+    assert df["period"].unique().tolist() == ["FY"]
+    assert df["reported_currency"].unique().tolist() == ["USD"]
+    net_income = df[(df["ticker"] == TEST_TICKERS[0]) & (df["measure"] == "netIncome")
+                    & (df["report_date"] == "2024-06-30")]["value"].tolist()
+    gub = next(r for r in fake_fundamentals(TEST_TICKERS[0], "income-statement") if r["date"] == "2024-06-30")
+    assert net_income == [gub["netIncome"]]  # GuV gewinnt vor Cashflow (F4)
+    assert f"No fundamental data for {TEST_TICKERS[1]}" in caplog.text
+    assert runs(test_db)["status"].tolist() == ["success"]
+
+    changed = lambda self, fd_kpi: [] if self.tick in self.no_fundamentals else [
+        {**r, "revenue": 1.0} if "revenue" in r else r for r in fake_fundamentals(self.tick, fd_kpi)
+    ]
+    monkeypatch.setattr(FakeFinanceAdapter, "get_fundamental", changed)
+    run_data_pipeline(test_settings)
+
+    revenue = pd.read_sql("SELECT value FROM fundamentals_raw WHERE measure = 'revenue'", test_db)
+    assert revenue["value"].tolist() == [1.0] * 2
+    assert pd.read_sql("SELECT COUNT(*) AS n FROM fundamentals_raw", test_db)["n"][0] == len(df)
+
+
+def test_fundamentals_step_follows_raw_prices():
+    """Schrittfolge nach Q18h: Rohpreise → Fundamentaldaten roh → Verarbeitung."""
+    from run_pipeline import data_steps
+
+    names = [name for name, _ in data_steps()]
+    assert names.index("INGEST RAW PRICES") < names.index("INGEST FUNDAMENTALS") < names.index("PROCESS PRICES")
 
 
 def test_missing_asset_data_does_not_abort(test_db, fake_sources, test_settings, caplog):

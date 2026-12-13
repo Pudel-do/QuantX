@@ -19,12 +19,14 @@ def data_steps():
     Fundamentaldaten EUR. Spätere APs hängen ihren Schritt hier ein.
     """
     from pipeline import ingest_assets
+    from pipeline import ingest_fundamentals
     from pipeline import ingest_raw_prices
     from pipeline import process_prices
 
     return [
         ("INGEST ASSETS", ingest_assets.run),
         ("INGEST RAW PRICES", ingest_raw_prices.run),
+        ("INGEST FUNDAMENTALS", ingest_fundamentals.run),
         ("PROCESS PRICES", process_prices.run),
     ]
 
