@@ -66,7 +66,7 @@ def test_tables_for_scope_order():
 
 def test_reset_derived_keeps_raw_and_assets(filled_db):
     dropped = init_tables.reset_schema("derived")
-    assert dropped == ["price_features", "return_features", "fundamentals"]
+    assert dropped == ["price_features", "return_features", "fundamentals", "ma_strategy"]
     assert _count(filled_db, "assets") == 1
     assert _count(filled_db, "raw_prices") == 1
     assert _count(filled_db, "price_features") == 0
@@ -149,3 +149,15 @@ def test_feature_tables_match_target_schema(test_db):
         "sma_short", "sma_long", "ema_short", "ema_long", "rsi", "macd", "atr", "obv",
         "sma_opt_short", "sma_opt_long"]
     assert columns("return_features") == ["asset_id", "date", "daily_returns", "return_vola"]
+
+
+def test_ma_strategy_matches_target_schema(test_db):
+    """AP 09 (MIGRATION_PLAN Kap. 2, Q4, Q4c): eine Zeile je Asset, abgeleitete Tabelle (J4)."""
+    from sqlalchemy import inspect
+
+    insp = inspect(test_db)
+    assert [c["name"] for c in insp.get_columns("ma_strategy")] == [
+        "asset_id", "sma_short_window", "sma_long_window", "market_return", "strategy_return",
+        "outperformance", "use_train", "train_ratio", "sample_start", "sample_end", "optimized_at"]
+    assert insp.get_pk_constraint("ma_strategy")["constrained_columns"] == ["asset_id"]
+    assert "ma_strategy" in init_tables.DERIVED_TABLES

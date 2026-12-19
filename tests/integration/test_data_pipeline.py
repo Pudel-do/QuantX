@@ -224,12 +224,12 @@ def test_fundamentals_raw_filled_and_updated(test_db, fake_sources, test_setting
 
 def test_fundamentals_step_follows_raw_prices():
     """Schrittfolge nach Q18h: Rohpreise → Fundamentaldaten roh → FX → process_prices →
-    Fundamentaldaten EUR."""
+    MA-Strategie (AP 09) → Fundamentaldaten EUR."""
     from run_pipeline import data_steps
 
     names = [name for name, _ in data_steps()]
     order = ["INGEST RAW PRICES", "INGEST FUNDAMENTALS", "INGEST FX RATES",
-             "PROCESS PRICES", "PROCESS FUNDAMENTALS"]
+             "PROCESS PRICES", "OPTIMIZE MA STRATEGY", "PROCESS FUNDAMENTALS"]
     assert [names.index(n) for n in order] == sorted(names.index(n) for n in order)
 
 
@@ -289,7 +289,7 @@ def test_process_prices_in_eur(test_db, fake_sources, test_settings, monkeypatch
                         ("close", "Close"), ("adj_close", "Adj Close")]:
         np.testing.assert_allclose(feat[col], raw[yf_col] * USD_EUR, err_msg=col)
     np.testing.assert_array_equal(feat["volume"], raw["Volume"])
-    assert feat[["sma_opt_short", "sma_opt_long"]].isna().all().all()  # gefüllt erst in AP 09
+    assert feat[["sma_opt_short", "sma_opt_long"]].isna().all().all()  # 180 Kurse < 282 (Q18d)
     expected = np.log(raw["Adj Close"] / raw["Adj Close"].shift(1)).to_numpy()
     np.testing.assert_allclose(rets["daily_returns"].iloc[1:], expected[1:])
 
@@ -309,3 +309,107 @@ def test_asset_without_fx_rate_is_skipped(test_db, fake_sources, test_settings, 
     assert "No FX rates for CHF" in caplog.text
     assert "No prices in EUR for asset_id 1, asset skipped" in caplog.text
     assert runs(test_db)["status"].tolist() == ["success"]
+
+
+# --- AP 09: MA-Strategie (F-05.06; Q4c, Q18d, A-07, J3, J5) ---------------------------------
+
+SMALL_GRID = {"sma1_grid": {"start": 2, "stop": 6, "step": 2},
+              "sma2_grid": {"start": 10, "stop": 30, "step": 10}}
+
+
+def small_grid_settings(template_params, constants):
+    template_params["universe"]["ticker"] = list(TEST_TICKERS[:2])
+    template_params["universe"]["benchmark_tick"] = TEST_TICKERS[2]
+    template_params["universe"]["forecast_ticker"] = [TEST_TICKERS[0]]
+    template_params["ma_strategy"].update(SMALL_GRID)
+    return build_settings(template_params, constants)
+
+
+def ma_rows(engine):
+    return pd.read_sql("SELECT a.ticker, m.* FROM ma_strategy m JOIN assets a USING (asset_id) "
+                       "ORDER BY a.ticker", engine)
+
+
+def features_of(engine, ticker):
+    return pd.read_sql("SELECT p.* FROM price_features p JOIN assets a USING (asset_id) "
+                       "WHERE a.ticker = :t ORDER BY date", engine, params={"t": ticker})
+
+
+def test_ma_strategy_written_for_assets_without_benchmark(test_db, fake_sources, template_params, constants):
+    from run_pipeline import run_data_pipeline
+
+    settings = small_grid_settings(template_params, constants)
+    run_data_pipeline(settings)
+    rows = ma_rows(test_db)
+
+    assert rows["ticker"].tolist() == sorted(TEST_TICKERS[:2])  # ohne Benchmark (Q18d)
+    assert rows["use_train"].tolist() == [0, 0]
+    assert rows["train_ratio"].isna().all()  # nur bei use_train (J6)
+    assert rows["sma_short_window"].isin([2, 4, 6]).all()
+    assert rows["sma_long_window"].isin([10, 20, 30]).all()
+    np.testing.assert_allclose(rows["outperformance"], rows["strategy_return"] - rows["market_return"])
+
+    for _, row in rows.iterrows():
+        feat = features_of(test_db, row["ticker"])
+        assert row["sample_start"] == feat["date"].iloc[30]  # gemeinsames Fenster ab max(SMA2)
+        assert row["sample_end"] == feat["date"].iloc[-1]
+        # J5: gleitende Mittel über die gesamte Historie
+        expected_short = feat["adj_close"].rolling(int(row["sma_short_window"])).mean()
+        expected_long = feat["adj_close"].rolling(int(row["sma_long_window"])).mean()
+        np.testing.assert_allclose(feat["sma_opt_short"], expected_short)
+        np.testing.assert_allclose(feat["sma_opt_long"], expected_long)
+        assert feat["sma_opt_long"].notna().sum() == len(feat) - int(row["sma_long_window"]) + 1
+
+    bench = features_of(test_db, TEST_TICKERS[2])
+    assert bench[["sma_opt_short", "sma_opt_long"]].isna().all().all()
+
+
+def test_ma_strategy_overwritten_on_second_run(test_db, fake_sources, template_params, constants):
+    from run_pipeline import run_data_pipeline
+
+    settings = small_grid_settings(template_params, constants)
+    run_data_pipeline(settings)
+    first = ma_rows(test_db)
+    run_data_pipeline(settings)
+    second = ma_rows(test_db)
+
+    assert len(second) == len(first) == 2  # eine Zeile je Asset (Q4c)
+    cols = [c for c in first.columns if c != "optimized_at"]
+    pd.testing.assert_frame_equal(first[cols], second[cols])
+    assert (second["optimized_at"] >= first["optimized_at"]).all()
+    assert features_of(test_db, TEST_TICKERS[0])["sma_opt_long"].notna().any()
+
+
+def test_short_history_is_skipped(test_db, fake_sources, test_settings, caplog):
+    """A-07: 180 Kurse < max(SMA2) + 2 = 282 → übersprungen, protokolliert, keine Zeile."""
+    from run_pipeline import run_data_pipeline
+
+    run_data_pipeline(test_settings)
+
+    assert ma_rows(test_db).empty
+    assert pd.read_sql("SELECT COUNT(*) AS n FROM price_features WHERE sma_opt_short IS NOT NULL "
+                       "OR sma_opt_long IS NOT NULL", test_db)["n"].item() == 0
+    assert f"{TEST_TICKERS[0]}: 180 quotes in sample, at least 282 needed" in caplog.text
+    assert runs(test_db)["status"].tolist() == ["success"]
+
+
+def test_outdated_results_are_removed(test_db, fake_sources, template_params, constants, caplog):
+    """J3: Ein Asset ohne Ergebnis im aktuellen Lauf verliert Zeile und `sma_opt_*`."""
+    import copy
+    import logging
+
+    from run_pipeline import run_data_pipeline
+
+    caplog.set_level(logging.INFO, logger="pipeline.optimize_ma_strategy")
+    default_params = copy.deepcopy(template_params)
+    run_data_pipeline(small_grid_settings(template_params, constants))
+    assert len(ma_rows(test_db)) == 2
+
+    default_params["universe"]["ticker"] = list(TEST_TICKERS[:2])
+    default_params["universe"]["benchmark_tick"] = TEST_TICKERS[2]
+    default_params["universe"]["forecast_ticker"] = [TEST_TICKERS[0]]
+    run_data_pipeline(build_settings(default_params, constants))  # Grid bis 280 → zu kurz
+
+    assert ma_rows(test_db).empty
+    assert features_of(test_db, TEST_TICKERS[0])[["sma_opt_short", "sma_opt_long"]].isna().all().all()
+    assert "Removed 2 outdated ma_strategy rows" in caplog.text

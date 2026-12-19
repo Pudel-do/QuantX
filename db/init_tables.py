@@ -24,6 +24,7 @@ DERIVED_TABLES: tuple[str, ...] = (
     "price_features",
     "return_features",
     "fundamentals",
+    "ma_strategy",  # nur aktueller Stand, je Lauf neu berechnet (J4, AP 09)
 )
 RAW_TABLES: tuple[str, ...] = (
     "raw_prices",

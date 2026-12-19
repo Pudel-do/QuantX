@@ -22,6 +22,7 @@ def data_steps():
     from pipeline import ingest_fundamentals
     from pipeline import ingest_fx_rates
     from pipeline import ingest_raw_prices
+    from pipeline import optimize_ma_strategy
     from pipeline import process_fundamentals
     from pipeline import process_prices
 
@@ -31,6 +32,7 @@ def data_steps():
         ("INGEST FUNDAMENTALS", ingest_fundamentals.run),
         ("INGEST FX RATES", ingest_fx_rates.run),
         ("PROCESS PRICES", process_prices.run),
+        ("OPTIMIZE MA STRATEGY", optimize_ma_strategy.run),
         ("PROCESS FUNDAMENTALS", process_fundamentals.run),
     ]
 

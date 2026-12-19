@@ -97,8 +97,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ✅ | `pytest` 180 grün (2026-12-13, inkl. Q20o; erneut 2026-12-19); vom Nutzer abgenommen 2026-12-19 (Commit `7dbec67`) |
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ✅ | `pytest` 210 grün (2026-12-19, auch mit `slow`); vom Nutzer abgenommen 2026-12-19 (Commit `ae8a17f`) |
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ✅ | `pytest` 235 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Checkliste Punkt 4/6 korrigiert, s. Protokoll) |
-| 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | 🧪 | `pytest` 269 grün (2026-12-19, inkl. R gegen `main`); Abnahme durch den Nutzer offen |
-| 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ⏳ | – |
+| 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ✅ | `pytest` 269 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `8962965`) |
+| 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | 🧪 | `pytest` 294 grün (2026-12-19, inkl. R gegen `main`); Abnahme durch den Nutzer offen |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ⏳ | – |
 | 11 | Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung | F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Tuning/Refit in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (nur nach Freigabe) | ⏳ | – |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ⏳ | – |
@@ -549,7 +549,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Nächster Schritt:** erledigt – Commit `ba74428` durch den Nutzer; AP 08 siehe unten.
 
-### AP 08 – Kennzahlenmodul · 🧪 umgesetzt 2026-12-19, Abnahme offen
+### AP 08 – Kennzahlenmodul · ✅ abgenommen 2026-12-19
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
 1. I1: Ohne gültige Beobachtung ist jede Kennzahl NaN. Bei Vola 0 oder NaN ist die Sharpe Ratio NaN. Abweichung im Randfall: `main` lieferte für eine leere Reihe die Gesamtrendite 0. Sonst werden NaN je Spalte übergangen, mit demselben Ergebnis wie das bisherige `dropna()`.
@@ -606,4 +606,105 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
    `git grep -nE "sqrt\(|\* ?252|\.corr\(|percentage_error|mean_squared" -- pipeline core/indicators.py core/fx.py db` → kein Treffer.
 3. Kein Neuaufbau der DB und kein Pipeline-Lauf nötig: Schema und gespeicherte Daten ändern sich nicht. Optional läuft `.venv/Scripts/python.exe run_pipeline.py` wie nach AP 07 mit `success`.
 
-**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 09 vorbereiten (MA-Strategie, füllt `price_features.sma_opt_short/long`).
+**Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `8962965`.
+
+### AP 09 – MA-Strategie · 🧪 umgesetzt 2026-12-19, Abnahme offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
+1. J1: `market_return` und `strategy_return` werden als Rendite exp(Σr) − 1 gespeichert (über `metrics.total_return`), `main` speicherte Bruttofaktoren. Die Outperformance als Differenz ist zahlenmäßig gleich wie in `main`, das Ranking ebenso.
+2. J2: Bei Gleichstand gewinnt die erste Kombination in Grid-Reihenfolge, also das kleinste SMA1, dann das kleinste SMA2. `main` wählte über eine instabile Sortierung.
+3. J3: Ein Asset ohne Ergebnis im aktuellen Lauf (zu kurze Historie, Fehler, Benchmark, nicht mehr optimiert) verliert seine Zeile in `ma_strategy`, und seine `sma_opt_*` werden NULL (`clear_except` am Ende des Schritts).
+4. J4: `ma_strategy` gehört zur Kategorie A (`DERIVED_TABLES`), nicht H. MIGRATION_PLAN Kap. 2 ist korrigiert.
+5. J5: `sma_opt_*` sind gleitende Mittel des Kurses nach `quote_id` über die gesamte Historie (wie `sma_short`/`sma_long`, Q20i), unabhängig von der Stichprobe.
+6. J6: Mit `use_ma_training` gelten Mindesthistorie, gemeinsames Fenster und Optimierung nur für die ersten `int(n · ratio)` Kurse. `train_ratio` wird nur bei `use_train` gespeichert, sonst NULL. Der Test-Backtest wird nicht gespeichert, das Dashboard berechnet ihn nach Q20i bei Bedarf.
+
+**Geänderte und neue Dateien:**
+- neu `core/strategy.py`:
+  - `backtest` (F-05.04, wie `main`, ab der eigenen SMA2)
+  - `optimize` (F-05.05): gemeinsames Fenster ab der längsten SMA2 (Q18g), Mindesthistorie `max(SMA2) + 2` (Q18d), Gleichstand nach J2; Ergebnis als `MaOptimum`
+  - `optimization_sample` (Q4b), `min_history`
+- neu `pipeline/optimize_ma_strategy.py` (F-05.06): je Asset ohne Benchmark lesen, optimieren und speichern; Fehler je Asset protokolliert (Q17e); am Ende `clear_except` (J3).
+- neu `sql/schema/10_ma_strategy.sql`: DDL nach Plan Kap. 2, PK `asset_id`.
+- neu `db/repositories/ma_strategy.py`:
+  - `save`: Upsert in `ma_strategy` und UPDATE von `sma_opt_*` in **einer Transaktion**
+  - `clear_except`, `read_all`
+- `db/repositories/prices.py`: + `read_quotes(asset_id, quote_id)` aus `price_features` (nur `adj_close`/`close` erlaubt).
+- `db/init_tables.py`: `ma_strategy` in `DERIVED_TABLES` (J4).
+- `run_pipeline.py`: Schritt „OPTIMIZE MA STRATEGY“ nach PROCESS PRICES.
+- Tests:
+  - neu `tests/unit/test_strategy.py`, `tests/regression/test_strategy_reference.py`
+  - neu `tests/regression/legacy/data_analysis.py`: eingefrorene Kopie aus `main` @ `d9fe228`, `DataAnalysis.py:75-161`
+  - ergänzt `tests/integration/test_data_pipeline.py` (vier I-Tests, Schrittfolge) und `tests/integration/test_schema.py` (Zielschema `ma_strategy`)
+  - angepasst `test_reset_derived_keeps_raw_and_assets`: Liste um `ma_strategy` erweitert (Folge von J4)
+- Doku: MIGRATION_PLAN Kap. 2 (J4), dieser Status.
+
+**Optimierung (Regel 8):** Die gleitenden Durchschnitte des Grids werden einmal berechnet, die Positionen aller Kombinationen als Matrix (Tage × SMA1 × SMA2). Die Strategierenditen laufen in einem Aufruf von `metrics.total_return` über alle 121 Spalten. Bisher gab es 121 Einzel-Backtests mit DataFrame-Aufbau. Nachweis: Optimum und Werte sind gleich der Einzelbewertung je Kombination, mit `atol = 1e-12` (U synthetisch, R auf Referenzkursen).
+
+**Ersetzte Altteile:** `DataAnalysis.vectorized_backtesting`, `ma_optimization`, `get_moving_averages`, `concat_dict_to_df`, Skriptteil `__main__`; `misc/utils.ts_train_test_split`. Funktional ersetzt; gelöscht werden sie in AP 16.
+
+**Befund Regression (Test-Ticker, gemeinsames Fenster gegenüber `main`, A-09):**
+- 4GLD.DE: 56/240 mit −3,35 % (`main` 60/240 mit −2,93 %)
+- GAGG.MI: 56/190 mit +18,93 % (`main` 56/190 mit +21,72 %, gleiches Fenster, kürzerer Zeitraum)
+- LYP6.DE: 24/280 mit 0,0 (Gleichstand, J2; `main` 40/230 mit 0,0)
+
+Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving_averages.csv` überein (1e-9).
+
+**Tests (2026-12-19):** `pytest` → 294 bestanden (25 neu), inkl. `regression`.
+- U:
+  - Backtest an einem Handbeispiel (Position, Strategierendite = Position(t−1) · Rendite)
+  - Mindesthistorie: genau `max + 2` Kurse ergeben ein Ergebnis, einer weniger keines; NaN zählen nicht mit
+  - gemeinsames Fenster (`sample_start` = Tag `max(SMA2)`)
+  - Nachweis Regel 8
+  - J1: Rendite exp(Σr) − 1, Outperformance wie `main`
+  - Gleichstand nach J2
+  - Stichprobe und Mindesthistorie mit `use_ma_training`
+- R:
+  - `backtest` = Altfunktion für alle 121 Kombinationen je Test-Ticker
+  - Position und kumulierte Renditen = `moving_averages.csv`
+  - Optimum = Nachbau mit gemeinsamem Fenster (Fenster nur bei eindeutigem Maximum)
+- I:
+  - kleines Grid: Zeilen nur für Assets ohne Benchmark, `sample_*` und `sma_opt_*` korrekt, Benchmark NULL
+  - zweiter Lauf überschreibt
+  - Grid bis 280 bei 180 Kursen: übersprungen und protokolliert, Lauf `success`
+  - veraltete Zeilen werden entfernt (J3)
+  - Schrittfolge
+  - Zielschema
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 294 bestanden.
+2. Laufende Instanz von `app.py` beenden. Kein `reset-schema` nötig: `ma_strategy` entsteht über `CREATE TABLE IF NOT EXISTS`, `price_features` ist unverändert.
+3. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`. Im Log je Asset ohne Benchmark: „<Ticker>: optimal SMA s/l, outperformance …“. Keine Meldung „MA optimization failed“. Die Meldung „… quotes in sample, at least 282 needed …“ nur bei Assets mit weniger als 282 Kursen.
+4. Prüfabfrage (schreibgeschützt):
+   ```sql
+   SELECT a.ticker, m.sma_short_window, m.sma_long_window, ROUND(m.market_return, 4) AS markt,
+          ROUND(m.strategy_return, 4) AS strategie, ROUND(m.outperformance, 4) AS outperf,
+          ROUND(m.strategy_return - m.market_return - m.outperformance, 12) AS diff,
+          m.use_train, m.train_ratio, m.sample_start, m.sample_end, m.optimized_at
+   FROM ma_strategy m JOIN assets a USING (asset_id) ORDER BY a.ticker;
+   ```
+   → je eine Zeile für NFLX und MSFT, keine für IWDA.L.
+   - Fenster: SMA1 aus 20–60, SMA2 aus 180–280.
+   - `diff` = 0, `use_train` = 0, `train_ratio` NULL.
+   - `sample_end` = letzter Handelstag; `optimized_at` = Laufzeit (UTC).
+5. Prüfabfrage `sma_opt_*` je Asset:
+   ```sql
+   SELECT a.ticker, a.benchmark_flag, COUNT(*) AS zeilen, COUNT(p.sma_opt_short) AS opt_short,
+          COUNT(p.sma_opt_long) AS opt_long, m.sma_short_window, m.sma_long_window
+   FROM price_features p JOIN assets a USING (asset_id) LEFT JOIN ma_strategy m USING (asset_id)
+   GROUP BY a.ticker ORDER BY a.ticker;
+   ```
+   → für NFLX/MSFT `opt_short` = `zeilen` − `sma_short_window` + 1 und `opt_long` = `zeilen` − `sma_long_window` + 1; für IWDA.L beide 0.
+6. Stichprobe, letzter Tag gegen das gleitende Mittel (schreibgeschützt, Beispiel NFLX):
+   ```sql
+   WITH q AS (SELECT p.date, p.adj_close, p.sma_opt_long,
+                     ROW_NUMBER() OVER (ORDER BY p.date DESC) AS rn
+              FROM price_features p JOIN assets a USING (asset_id) WHERE a.ticker = 'NFLX')
+   SELECT (SELECT sma_opt_long FROM q WHERE rn = 1) AS gespeichert,
+          AVG(adj_close) AS berechnet
+   FROM q WHERE rn <= (SELECT m.sma_long_window FROM ma_strategy m JOIN assets a USING (asset_id)
+                       WHERE a.ticker = 'NFLX');
+   ```
+   → `gespeichert` = `berechnet` bis auf Rundung.
+7. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 08. Die MA-Grafiken folgen erst in AP 15.
+
+**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 10 vorbereiten (ML-Kern und Modellkonfigurationen, Größe L).
