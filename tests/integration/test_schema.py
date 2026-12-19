@@ -23,7 +23,7 @@ def filled_db(test_db):
             "INSERT INTO raw_prices (asset_id, date, adj_close) VALUES (1, '2024-01-02', 50.0)"
         ))
         conn.execute(text(
-            "INSERT INTO price_features (asset_id, date, price) VALUES (1, '2024-01-02', 50.0)"
+            "INSERT INTO price_features (asset_id, date, adj_close) VALUES (1, '2024-01-02', 50.0)"
         ))
         conn.execute(text(
             "INSERT INTO return_features (asset_id, date, return_vola) VALUES (1, '2024-01-02', 0.1)"
@@ -137,3 +137,15 @@ def test_maintenance_resets_after_confirmation(filled_db):
     assert result == 0
     assert _count(filled_db, "price_features") == 0
     assert _count(filled_db, "assets") == 1
+
+
+def test_feature_tables_match_target_schema(test_db):
+    """AP 07 (MIGRATION_PLAN Kap. 2): `price` entfällt, `return` → `daily_returns` (Q12)."""
+    from sqlalchemy import inspect
+
+    columns = lambda t: [c["name"] for c in inspect(test_db).get_columns(t)]
+    assert columns("price_features") == [
+        "asset_id", "date", "open", "high", "low", "close", "adj_close", "volume",
+        "sma_short", "sma_long", "ema_short", "ema_long", "rsi", "macd", "atr", "obv",
+        "sma_opt_short", "sma_opt_long"]
+    assert columns("return_features") == ["asset_id", "date", "daily_returns", "return_vola"]

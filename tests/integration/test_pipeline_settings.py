@@ -50,7 +50,7 @@ def test_process_prices_uses_indicator_settings(test_db, settings):
     rng = np.random.default_rng(0)
     close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
     with test_db.begin() as conn:
-        conn.execute(text("INSERT INTO assets (ticker) VALUES (:t)"), {"t": TEST_TICKERS[0]})
+        conn.execute(text("INSERT INTO assets (ticker, currency) VALUES (:t, 'EUR')"), {"t": TEST_TICKERS[0]})
         conn.execute(
             text("INSERT INTO raw_prices (asset_id, date, high, low, adj_close, volume) "
                  "VALUES (1, :d, :h, :l, :c, 1000)"),

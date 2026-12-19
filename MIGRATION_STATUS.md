@@ -95,8 +95,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ✅ | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); vom Nutzer abgenommen 2026-12-12 (Commit `4cdba6b`) |
 | 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ✅ | `pytest` 149 grün (2026-12-13, auch durch den Nutzer); vom Nutzer abgenommen 2026-12-13 (Commit `629dd5c`) |
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ✅ | `pytest` 180 grün (2026-12-13, inkl. Q20o; erneut 2026-12-19); vom Nutzer abgenommen 2026-12-19 (Commit `7dbec67`) |
-| 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ✅ | `pytest` 210 grün (2026-12-19, auch mit `slow`); vom Nutzer abgenommen 2026-12-19 (Commit durch den Nutzer offen) |
-| 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ⏳ | – |
+| 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ✅ | `pytest` 210 grün (2026-12-19, auch mit `slow`); vom Nutzer abgenommen 2026-12-19 (Commit `ae8a17f`) |
+| 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ✅ | `pytest` 235 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Checkliste Punkt 4/6 korrigiert, s. Protokoll) |
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ⏳ | – |
 | 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ⏳ | – |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ⏳ | – |
@@ -377,7 +377,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Nächster Schritt:** AP 06 (siehe unten).
 
-### AP 06 – FX-Kurse und Fundamentaldaten in EUR · ✅ abgenommen 2026-12-19
+### AP 06 – FX-Kurse und Fundamentaldaten in EUR · ✅ abgenommen 2026-12-19 (Commit `ae8a17f`)
 
 **Testabruf Yahoo (Nutzer, 2026-12-19, 6 Anfragen ab 2019-12-20):**
 
@@ -465,10 +465,86 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 7. Zweiter Lauf `run_pipeline.py` → Zeilenzahlen von `fx_rates` (bis auf einen eventuell neuen Handelstag) und `fundamentals` unverändert.
 8. `.venv/Scripts/python.exe app.py` startet wie nach AP 05 (Fundamentaldaten zeigt das Dashboard erst ab AP 15).
 
-**Abnahme (2026-12-19):** Checkliste vom Nutzer erfolgreich ausgeführt. Commit durch den Nutzer noch offen.
+**Abnahme (2026-12-19):** Checkliste vom Nutzer erfolgreich ausgeführt; Commit `ae8a17f` durch den Nutzer.
 
 **Nächster Schritt:** AP 07 (siehe unten).
 
-### AP 07 – Vorverarbeitung, Indikatoren, Renditen · ⏳ Vorbereitung (2026-12-19)
+### AP 07 – Vorverarbeitung, Indikatoren, Renditen · ✅ abgenommen 2026-12-19
 
-**Stand:** Steckbrief, Dateien, Referenzdaten und offene Fragen H1–H3 dem Nutzer vorgelegt; Freigabe zum Start offen. Commit von AP 06 durch den Nutzer steht noch aus.
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
+1. H1: `core/metrics.py` wird schon in AP 07 angelegt, nur mit `log_returns`; AP 08 baut es aus. Die rollierende Vola nutzt diese Funktion. MIGRATION_PLAN Kap. 1.2 ist angepasst.
+2. H2: Ein Asset ohne Wechselkurs (keine `currency`, Währung ohne Kurse oder kein Kurs vor dem Tag) ergibt NaN-Kurse. Diese Zeilen werden verworfen (Q18b). Bleibt keine Zeile übrig, wird das Asset mit Warnung übersprungen. Es entstehen keine Features in Originalwährung (A-10). Die zuletzt berechneten Features des Assets bleiben dann stehen.
+3. H3: Der Optimierungskandidat aus dem Steckbrief wird nicht umgesetzt. Die Wechselkurse werden einmal je Lauf gelesen, die Rohpreise weiter je Asset.
+
+**Geänderte und neue Dateien:**
+- `sql/schema/03_price_features.sql`: − `price`; + `open`, `high`, `low`, `close`, `adj_close` (EUR), `volume`, `sma_opt_short`, `sma_opt_long` (bleiben bis AP 09 leer).
+- `sql/schema/04_return_features.sql`: `return` → `daily_returns` (Q12).
+- neu `core/indicators.py`: `sma`, `ema` (mit `span`, Q18c), `rsi`, `macd`, `atr`, `obv`, `rolling_vola`, `price_indicators`, `return_indicators`. Die Formeln sind aus `process_prices` (013) bzw. `main:ForecastModeling.feature_engineering` übernommen und kommen ohne DB aus.
+- neu `core/metrics.py`: `log_returns` (H1). Die Formel ist wie in `main:calculate_returns`, die erste Zeile bleibt aber als NaN erhalten (wie bisher in 013).
+- `db/repositories/prices.py`: zusätzlich `read_raw(asset_id)` (Entscheidung 3 aus AP 04).
+- `db/repositories/assets.py`: zusätzlich `get_currencies()`.
+- `pipeline/process_prices.py` neu aufgebaut. Ablauf je Asset:
+  - `fx_factor`: Kurs zum Tag über `core/fx.rates_as_of`, in Basiswährung 1, ohne Kurs NaN
+  - `to_base_currency`: Kursspalten × Faktor, `volume` unverändert
+  - `drop_missing_quotes` nach `quote_id`, Anzahl im Log
+  - Indikatoren und Renditen
+  - Ersetzen je Asset
+
+  `clean_data` und die Spalte `price` entfallen.
+- `core/dashboard_adapter.py`: Übergang bis AP 13, liest `daily_returns` statt `return`. Mit synthetischen Daten auf einer temporären DB geprüft.
+- Tests:
+  - neu `tests/unit/test_process_prices.py` und `tests/regression/test_process_prices_reference.py`
+  - ergänzt `tests/integration/test_data_pipeline.py` (USD-Asset in EUR, Asset ohne FX) und `tests/integration/test_schema.py` (Zielspalten)
+  - angepasst `tests/unit/test_write_helpers.py`: Der Test für ein SQL-Schlüsselwort als Spaltenname läuft jetzt auf einer eigenen Testtabelle mit Spalte `return`, die Prüfung bleibt erhalten. Dazu `price` → `adj_close`.
+  - angepasst `test_schema.py`/`test_data_pipeline.py` (`price` → `adj_close`) und `test_pipeline_settings.py`: Das Test-Asset hat jetzt `currency = 'EUR'`, nötig wegen H2.
+- Doku: MIGRATION_PLAN Kap. 1.2 (H1), dieser Status.
+
+**Ersetzte Altteile:** `FinanceAdapter._quote_converter` (funktional ersetzt durch `process_prices` und `fx_rates`; `get_last_quote` nutzt es noch, Löschung in AP 16). Ersetzt sind außerdem `ForecastModeling.feature_engineering` (Indikatoren und Vola), `misc/utils.calculate_returns` (in `process_prices` nicht mehr genutzt; der Altcode bleibt bis AP 16) und `pipeline/process_prices.clean_data` (entfernt).
+
+**Befund Regression:** Die Indikatoren aus `main` (`model_data.pkl`) entstanden auf denselben echten Handelstagen ab `model_start` = `base_start` = 2020-01-01. Die Reihenfolge war merge → dropna → feature_engineering. RSI, MACD, ATR, OBV, Vola, Kurs und die tägliche Rendite stimmen deshalb auf allen Referenztagen bis auf Rundungsfehler überein (≤ 1e-12). Statt der im Steckbrief vorgesehenen Vergleiche (OBV über Tagesdifferenzen, MACD mit Toleranz) prüft der Test darum direkt mit `atol = 1e-9`. Das ist strenger, nicht schwächer.
+
+**Hinweis zum Kurs zum Stichtag (aus AP 06):** `process_prices` nimmt den letzten FX-Kurs am oder vor dem Handelstag (Q3c). `main:_quote_converter` übernimmt dagegen nur FX-Kurse von Tagen mit Aktienkurs und schreibt diese fort. Ein Unterschied ist nur möglich, wenn ein FX-Kurs an einem Börsenfeiertag des Assets vorliegt und am folgenden Handelstag fehlt. Eine Referenz für Fremdwährungen gibt es nicht (H-01), daher nur dokumentiert.
+
+**Tests (2026-12-19):** `pytest` → 235 bestanden (25 neu), auch mit `slow` und `regression`.
+- U EUR-Umrechnung:
+  - Alle fünf Kursspalten werden mit dem Kurs des Tages umgerechnet, ein fehlender Montag nimmt den Freitagskurs. `volume` bleibt unverändert.
+  - Assets in EUR bleiben unverändert.
+  - Ohne Kurs oder ohne Währung entfallen alle Zeilen, nie Faktor 1 (H2). Tage vor dem ersten Kurs entfallen.
+- U Fehlende Kurse:
+  - Zeilen ohne Kurs nach `quote_id` werden verworfen und gezählt, ohne Auffüllen.
+  - Die Rendite über eine Lücke geht bis zum letzten vorhandenen Kurs.
+  - NaN in `high`/`low`/`volume` lassen die Zeile bestehen.
+- U Kursspalte nach `quote_id` (`adj_close`/`close`) für Indikatoren und Renditen; die Spalten entsprechen dem Zielschema.
+- U EMA mit `span` gegen eine Referenz mit α = 2/(n+1) (mit `com` wäre das Ergebnis falsch); `log_returns` behält die erste Zeile als NaN; Vola; OBV-Vorzeichen.
+- R (Test-Ticker, Eingabe `features/daily_trading_data.pkl`): Indikatoren gegen `model_data.pkl` nach der Vorlaufphase; tägliche Renditen gegen `data/raw/stock_returns.csv` an Tagen ohne Lücke (A-06). Auf echten Handelstagen gibt es nach der ersten Zeile keine NaN-Rendite.
+- I Datenlauf:
+  - USD-Assets erscheinen in `price_features` mit Rohwert × Kurs, `volume` unverändert, `sma_opt_*` leer. Die Log-Renditen bei konstantem Kurs entsprechen denen in USD.
+  - Ein Asset mit Währung ohne Kurse wird übersprungen, der Lauf endet mit `success`.
+  - Zielspalten beider Tabellen; zwei Läufe ergeben identische Tabellen.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 235 bestanden.
+2. Laufende Instanz von `app.py` beenden (`netstat -ano | findstr :8050` → kein Prozess).
+3. `.venv/Scripts/python.exe run_maintenance.py reset-schema --derived`, Bestätigung `derived`. Das ist einmalig nötig wegen der geänderten Spalten (Kap. 6.2). Gelöscht werden `price_features`, `return_features` und `fundamentals`. Roh-, FX-, Stamm- und Historientabellen bleiben.
+4. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`. Im Log erwartet:
+   - je Asset „Replaced … feature rows for asset_id …“
+   - keine Warnung „No FX rates for …“ oder „No prices in EUR …“
+   - zulässig: „asset_id …: n rows without adj_close in EUR dropped“ mit kleinem n (Yahoo-Lücken, Q18b; *korrigiert bei der Abnahme*)
+   - „Replaced … fundamental values in EUR …“, d. h. `fundamentals` ist im selben Lauf wieder aufgebaut
+5. Prüfabfrage (schreibgeschützt), Umrechnung am letzten Tag je Asset:
+   ```sql
+   SELECT a.ticker, a.currency, p.date, r.adj_close AS original, p.adj_close AS eur,
+          ROUND(p.adj_close / r.adj_close, 6) AS faktor,
+          (SELECT ROUND(f.rate_to_base, 6) FROM fx_rates f WHERE f.currency = a.currency AND f.date <= p.date
+           ORDER BY f.date DESC LIMIT 1) AS fx, r.volume = p.volume AS volume_gleich
+   FROM price_features p JOIN raw_prices r USING (asset_id, date) JOIN assets a USING (asset_id)
+   WHERE p.date = (SELECT MAX(date) FROM price_features WHERE asset_id = p.asset_id);
+   ```
+   → `faktor` = `fx` (für USD etwa 0,85–0,95), `volume_gleich` = 1.
+6. `SELECT asset_id, COUNT(*) FROM price_features GROUP BY asset_id;` = dieselbe Abfrage auf `return_features`; auf `raw_prices` je Asset um die Zahl der in Punkt 4 gemeldeten verworfenen Zeilen höher (*korrigiert bei der Abnahme*; die ursprüngliche Erwartung „keine verworfenen Zeilen“ beruhte auf dem alten DB-Stand mit 0 NULL-Kursen). Dazu `SELECT COUNT(*) FROM return_features WHERE daily_returns IS NULL;` → 3 (je Asset die erste Zeile).
+7. `SELECT COUNT(*) FROM fundamentals;` = `SELECT COUNT(*) FROM fundamentals_raw;`.
+8. `.venv/Scripts/python.exe app.py` → Die Market-Sektion zeigt die Renditen, jetzt in EUR, also mit Wechselkurseffekt. Der Slider funktioniert.
+
+**Abnahme (Nutzer, 2026-12-19):** Punkte 1–8 geprüft. Befund zu Punkt 4/6: Warnung „asset_id 3: 1 rows without adj_close in EUR dropped“, `raw_prices` für asset_id 3 eine Zeile mehr als `price_features`/`return_features`. Mit einer Anti-Join-Prüfabfrage (`raw_prices` ohne Zeile in `price_features`) bestätigt: Yahoo hat eine Zeile mit `adj_close` = NULL geliefert (Fall A). Das entspricht Q18b: `raw_prices` speichert unverändert, `process_prices` verwirft die Zeile und protokolliert sie. Keine Codeänderung; Checkliste Punkt 4 und 6 korrigiert. AP 07 abgenommen.
+
+**Nächster Schritt:** Commit durch den Nutzer. Anschließend AP 08 vorbereiten (Kennzahlenmodul).

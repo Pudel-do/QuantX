@@ -97,7 +97,7 @@ class DashboardAdapter:
         start, end = self.slider_to_dates(slider)
  
         query = """
-        SELECT COALESCE(a.short_name, a.long_name, a.ticker) AS name, r.date, r.return
+        SELECT COALESCE(a.short_name, a.long_name, a.ticker) AS name, r.date, r.daily_returns
         FROM return_features as r
         JOIN assets as a
         ON r.asset_id = a.asset_id
@@ -117,7 +117,7 @@ class DashboardAdapter:
         rets_pivot = rets.pivot(
             index="date",
             columns="name",
-            values="return"
+            values="daily_returns"
         ).sort_index()
         
         return rets_pivot

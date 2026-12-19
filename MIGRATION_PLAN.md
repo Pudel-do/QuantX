@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-19 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-19 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
@@ -83,7 +83,7 @@ Regeln: Fachlogik kennt weder DB noch Dash (CLAUDE.md §5, F-10.08). Das Dashboa
 | `misc/schema_utils.py` | angepasst | generische Helfer: Tabellen über `sqlalchemy.inspect`, `upsert(table, keys, df)`, `replace_for_asset(table, asset_id, df)`, `read_sql` | F-X.01, F-X.02 |
 | `db/repositories/` | neu (**E-01**) | ein Repository je Datenbereich: `assets`, `prices`, `fx_rates`, `fundamentals`, `stock_infos`, `ma_strategy`, `model_configs`, `model_versions`, `forecasts`, `pipeline_runs`; `AssetRepository` zieht aus `core/asset_adapter.py` hierher | F-01.x, F-03.x, F-X.04, F-09.x |
 | `core/finance_adapter.py` | angepasst | Kursabruf in Originalwährung, ein `.info` je Asset, FX-Abruf, FMP-Abruf; ohne Umrechnung und Live-Kurs | F-02.01, F-02.02, F-14.01, F-01.02 |
-| `core/metrics.py` | neu | Renditen, Gesamt-/ann. Rendite, Vola, Sharpe, Kumulierung, Korrelation, RMSE/MAE/MAPE; Konstante 252 (Q2c, Q7c) | F-06.03–F-06.07, F-08.03 |
+| `core/metrics.py` | neu (angelegt in AP 07 mit `log_returns`, Entscheidung H1; ausgebaut in AP 08) | Renditen, Gesamt-/ann. Rendite, Vola, Sharpe, Kumulierung, Korrelation, RMSE/MAE/MAPE; Konstante 252 (Q2c, Q7c) | F-06.03–F-06.07, F-08.03 |
 | `core/fx.py` | neu (AP 06, Entscheidung G3) | FX-Ticker-Regel mit Ausnahmen, Kurs zum Stichtag mit ffill (ohne Vorgängerwert NaN); ohne DB; genutzt von `ingest_fx_rates`, `process_fundamentals` und ab AP 07 `process_prices` | F-02.02, F-14.03 |
 | `core/indicators.py` | neu | SMA, EMA, RSI, MACD, ATR, OBV, rollierende Vola (aus `pipeline/process_prices.py` herausgelöst, ohne DB) | F-05.01–F-05.03, F-06.02 |
 | `core/strategy.py` | neu | MA-Backtest, Grid-Optimierung (Q4) | F-05.04, F-05.05 |

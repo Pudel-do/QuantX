@@ -52,12 +52,16 @@ def test_upsert_writes_nan_as_null(db_with_assets):
 
 
 def test_upsert_handles_keyword_column(db_with_assets):
-    # Spalte `return` ist ein SQL-Schlüsselwort (Umbenennung erst in AP 07)
-    df = pd.DataFrame({"asset_id": [1], "date": ["2024-01-02"], "return": [0.01], "return_vola": [0.1]})
-    upsert("return_features", ["asset_id", "date"], df)
+    # Spaltennamen werden quotiert: eigene Testtabelle mit dem SQL-Schlüsselwort `return`
+    # (`return_features.return` heißt seit AP 07 `daily_returns`, Q12)
+    with db_with_assets.begin() as conn:
+        conn.execute(text('CREATE TABLE kw_test (asset_id INTEGER, date DATE, "return" REAL, '
+                          'PRIMARY KEY (asset_id, date))'))
+    df = pd.DataFrame({"asset_id": [1], "date": ["2024-01-02"], "return": [0.01]})
+    upsert("kw_test", ["asset_id", "date"], df)
     df["return"] = 0.02
-    upsert("return_features", ["asset_id", "date"], df)
-    assert _read(db_with_assets, 'SELECT "return" AS r FROM return_features')["r"].tolist() == [0.02]
+    upsert("kw_test", ["asset_id", "date"], df)
+    assert _read(db_with_assets, 'SELECT "return" AS r FROM kw_test')["r"].tolist() == [0.02]
 
 
 def test_upsert_rejects_unknown_columns(db_with_assets):
@@ -77,7 +81,7 @@ def test_upsert_empty_frame_is_noop(db_with_assets):
 
 
 def _features(asset_id, dates, price):
-    return pd.DataFrame({"asset_id": asset_id, "date": dates, "price": price})
+    return pd.DataFrame({"asset_id": asset_id, "date": dates, "adj_close": price})
 
 
 def test_replace_for_asset_leaves_other_assets(db_with_assets):
@@ -85,7 +89,7 @@ def test_replace_for_asset_leaves_other_assets(db_with_assets):
     replace_for_asset("price_features", 2, _features(2, ["2024-01-02"], [5.0]))
     replace_for_asset("price_features", 1, _features(1, ["2024-01-03"], [3.0]))
 
-    df = _read(db_with_assets, "SELECT asset_id, date, price FROM price_features ORDER BY asset_id, date")
+    df = _read(db_with_assets, "SELECT asset_id, date, adj_close FROM price_features ORDER BY asset_id, date")
     assert df.values.tolist() == [[1, "2024-01-03", 3.0], [2, "2024-01-02", 5.0]]
 
 
@@ -94,7 +98,7 @@ def test_replace_for_asset_rolls_back_on_error(db_with_assets):
     broken = _features(1, ["2024-01-03", "2024-01-03"], [2.0, 2.5])  # doppelter Schlüssel
     with pytest.raises(Exception):
         replace_for_asset("price_features", 1, broken)
-    df = _read(db_with_assets, "SELECT date, price FROM price_features")
+    df = _read(db_with_assets, "SELECT date, adj_close FROM price_features")
     assert df.values.tolist() == [["2024-01-02", 1.0]]  # Löschen zurückgerollt
 
 

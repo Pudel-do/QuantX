@@ -20,6 +20,12 @@ class AssetRepository:
             rows = conn.execute(text("SELECT ticker FROM assets ORDER BY ticker")).fetchall()
         return [r[0] for r in rows]
 
+    def get_currencies(self) -> dict[int, str | None]:
+        """Zuordnung `asset_id` → Währung (`None`, wenn unbekannt) für alle Assets."""
+        with get_engine().connect() as conn:
+            rows = conn.execute(text("SELECT asset_id, currency FROM assets ORDER BY asset_id")).fetchall()
+        return {asset_id: currency for asset_id, currency in rows}
+
     def get_ticker_ids(self, exclude_benchmark: bool = False) -> dict[str, int]:
         """Zuordnung Ticker → `asset_id` für alle Assets, auf Wunsch ohne Benchmark (Q20o)."""
         sql = "SELECT ticker, asset_id FROM assets"

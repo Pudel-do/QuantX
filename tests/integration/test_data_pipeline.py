@@ -146,9 +146,9 @@ def test_retroactive_adjustment_is_updated(test_db, fake_sources, test_settings,
 
     expected = fake_prices(TEST_TICKERS[0])["Adj Close"].to_numpy() * 0.9
     raw = pd.read_sql("SELECT adj_close FROM raw_prices WHERE asset_id = 1 ORDER BY date", test_db)
-    feat = pd.read_sql("SELECT price FROM price_features WHERE asset_id = 1 ORDER BY date", test_db)
+    feat = pd.read_sql("SELECT adj_close FROM price_features WHERE asset_id = 1 ORDER BY date", test_db)
     np.testing.assert_allclose(raw["adj_close"], expected)
-    np.testing.assert_allclose(feat["price"], expected)
+    np.testing.assert_allclose(feat["adj_close"], expected)  # Asset in EUR: unverändert
 
 
 def test_step_failure_marks_run_failed(test_db, test_settings):
@@ -266,3 +266,46 @@ def test_missing_asset_data_does_not_abort(test_db, fake_sources, test_settings,
     assert f"Price download failed for {TEST_TICKERS[0]}" in caplog.text
     assert f"No price data for {TEST_TICKERS[1]}" in caplog.text
     assert "No raw prices for asset_id" in caplog.text
+
+
+def test_process_prices_in_eur(test_db, fake_sources, test_settings, monkeypatch, caplog):
+    """AP 07 (F-04.01, F-06.01): USD-Assets werden mit `fx_rates` in EUR umgerechnet,
+    `volume` bleibt; bei konstantem Kurs sind die Log-Renditen gleich denen in USD."""
+    from run_pipeline import run_data_pipeline
+
+    usd_info = lambda self: {"longName": "x", "shortName": "x", "currency": "USD", "quoteType": "ETF"}
+    monkeypatch.setattr(FakeFinanceAdapter, "get_stock_infos", usd_info)
+    run_data_pipeline(test_settings)
+
+    raw = fake_prices(TEST_TICKERS[0])
+    feat = pd.read_sql(
+        "SELECT p.* FROM price_features p JOIN assets a USING (asset_id) WHERE a.ticker = :t ORDER BY date",
+        test_db, params={"t": TEST_TICKERS[0]})
+    rets = pd.read_sql(
+        "SELECT r.* FROM return_features r JOIN assets a USING (asset_id) WHERE a.ticker = :t ORDER BY date",
+        test_db, params={"t": TEST_TICKERS[0]})
+    assert len(feat) == len(rets) == len(raw)
+    for col, yf_col in [("open", "Open"), ("high", "High"), ("low", "Low"),
+                        ("close", "Close"), ("adj_close", "Adj Close")]:
+        np.testing.assert_allclose(feat[col], raw[yf_col] * USD_EUR, err_msg=col)
+    np.testing.assert_array_equal(feat["volume"], raw["Volume"])
+    assert feat[["sma_opt_short", "sma_opt_long"]].isna().all().all()  # gefüllt erst in AP 09
+    expected = np.log(raw["Adj Close"] / raw["Adj Close"].shift(1)).to_numpy()
+    np.testing.assert_allclose(rets["daily_returns"].iloc[1:], expected[1:])
+
+
+def test_asset_without_fx_rate_is_skipped(test_db, fake_sources, test_settings, monkeypatch, caplog):
+    """H2: Währung ohne Kurse → keine Features in Originalwährung, Lauf läuft weiter."""
+    from run_pipeline import run_data_pipeline
+
+    chf_for_first = lambda self: {"longName": "x", "shortName": "x", "quoteType": "ETF",
+                                  "currency": "CHF" if self.tick == TEST_TICKERS[0] else "EUR"}
+    monkeypatch.setattr(FakeFinanceAdapter, "get_stock_infos", chf_for_first)
+    run_data_pipeline(test_settings)
+
+    loaded = pd.read_sql("SELECT DISTINCT a.ticker FROM price_features p JOIN assets a USING (asset_id) "
+                         "ORDER BY a.ticker", test_db)["ticker"].tolist()
+    assert loaded == sorted(TEST_TICKERS[1:])
+    assert "No FX rates for CHF" in caplog.text
+    assert "No prices in EUR for asset_id 1, asset skipped" in caplog.text
+    assert runs(test_db)["status"].tolist() == ["success"]
