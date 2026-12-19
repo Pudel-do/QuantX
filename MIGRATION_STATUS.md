@@ -100,7 +100,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ✅ | `pytest` 269 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `8962965`) |
 | 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ✅ | `pytest` 294 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d877b94`) |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ✅ | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d34b77d`) |
-| 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | 🧪 | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); Abnahme durch den Nutzer offen |
+| 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | ✅ | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-19 (Commit `4b89cfd`) |
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image`, Parameter `use_hp_tuning` | ⏳ | – |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ⏳ | – |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
@@ -793,7 +793,7 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
 
 **Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `d34b77d`.
 
-### AP 11a – Bewertung, Versionen, Auswahl, Forecast-Pipeline · 🧪 umgesetzt 2026-12-19, Abnahme offen
+### AP 11a – Bewertung, Versionen, Auswahl, Forecast-Pipeline · ✅ abgenommen 2026-12-19 (Commit `4b89cfd`)
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
 1. M0: AP 11 ist geteilt in **11a** (F-07.09, F-07.10 ohne `--tune`, F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10) und **11b** (F-01.06, F-07.07, F-08.04, F-09.08, `deactivate-tuned`, `--tune`). MIGRATION_PLAN Kap. 4 und Kap. 5 sind angepasst.
@@ -862,4 +862,11 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
 8. Optional: `.venv/Scripts/python.exe run_forecast_pipeline.py --ticker MSFT --force-refit` → je eine neue Bewertungsversion und ein neuer Full-Fit mit `parent_version_id`; die alten Zeilen bleiben, aktiv ist nur der neue Full-Fit.
 9. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 10 (Prognosen im Dashboard folgen in AP 14/15).
 
-**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 11b vorbereiten (Tuning, Aufbewahrung, Wartung; Größe M).
+**Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `4b89cfd`.
+
+**Nächster Schritt:** AP 11b (Tuning, Aufbewahrung, Wartung; Größe M) wird später in einer **neuen Sitzung** vorbereitet und umgesetzt. Einstieg nach Abschnitt 1 (Liste ab Phase 5), dann:
+- MIGRATION_PLAN Kap. 5, Steckbrief AP 11b; FUNCTION_MATRIX Zeilen `| AP 11b |` (F-01.06, F-07.07, F-08.04, F-09.08); PROJECT_ANALYSIS Q5, Q6e, Q19e (Tuning nur beste Kombination, `origin = 'tuned'`), Q19h.
+- Ausgangspunkt im Code: `pipeline/forecast/refit.py` (Ablauf, Artefaktpfade `models/<TICKER>/<UTC-Stempel>_c<config_id>/`), `db/repositories/model_configs.py` (Tuning-Spalten aus AP 10 noch ungenutzt), `db/repositories/model_versions.py` (`artifacts_removed`, `evaluation_log_path` noch ungenutzt), `run_forecast_pipeline.py` (Option `--tune` fehlt), `run_maintenance.py` (nur `reset-schema`).
+- Altlogik: Tuning in `core/legacy_models.py` (`hyperparameter_tuning`, `_build_model_hp`) bzw. `git show main:core/models.py`; Evaluationsgrafik `git show main:misc/utils.py` (`create_in_pred_fig`, `plot_to_image`).
+- Konfiguration vorhanden: `forecast.model_files_keep` (Aufbewahrung) und `forecast.tuning_search_space` in `config/settings.py`; `keras-tuner==1.4.7` steht bereits in `requirements.txt`.
+- Danach folgen AP 12–16.

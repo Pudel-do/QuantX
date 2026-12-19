@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-19 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-19 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1; AP 11 in 11a/11b geteilt, Entscheidung M0) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
