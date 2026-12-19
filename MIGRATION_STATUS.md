@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-13 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-19 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -94,8 +94,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 02 | Upsert, Laufprotokoll, Orchestrierung | F-X.02, F-X.03, F-X.04, F-13.03 | `RunPipeline.py`, Parameter `get_data` | ✅ | `pytest` 120 grün (2026-12-12); vom Nutzer abgenommen 2026-12-12 (Commit `9fbbf9d`) |
 | 03 | Assets, Stammdaten, Stock-Infos | F-01.01–F-01.05, F-14.04, F-14.05 | `GetAndProcessData.get_stock_infos`, `FinanceAdapter.get_stock_infos`/`get_company_name` | ✅ | `pytest` 140 grün (2026-12-12, inkl. P-05 → Q20n); vom Nutzer abgenommen 2026-12-12 (Commit `4cdba6b`) |
 | 04 | Rohpreise in Originalwährung | F-02.01, F-03.01 | `GetAndProcessData.get_merged_quotes`/`get_daily_stock_data`, `misc/utils.rename_yfcolumns` | ✅ | `pytest` 149 grün (2026-12-13, auch durch den Nutzer); vom Nutzer abgenommen 2026-12-13 (Commit `629dd5c`) |
-| 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | 🧪 | `pytest` 180 grün (2026-12-13, inkl. Q20o); Abnahme durch den Nutzer offen |
-| 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ⏳ | – |
+| 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ✅ | `pytest` 180 grün (2026-12-13, inkl. Q20o; erneut 2026-12-19); vom Nutzer abgenommen 2026-12-19 (Commit `7dbec67`) |
+| 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ✅ | `pytest` 210 grün (2026-12-19, auch mit `slow`); vom Nutzer abgenommen 2026-12-19 (Commit durch den Nutzer offen) |
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ⏳ | – |
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ⏳ | – |
 | 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ⏳ | – |
@@ -294,7 +294,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Nächster Schritt:** AP 05 (siehe unten).
 
-### AP 05 – Fundamentaldaten roh · 🧪 umgesetzt 2026-12-13, Abnahme offen
+### AP 05 – Fundamentaldaten roh · ✅ abgenommen 2026-12-19 (Commit `7dbec67`)
 
 **Testabruf FMP (Nutzer, 2026-12-13, 6 Anfragen):**
 - MSFT liefert für alle drei Endpunkte Status 200 mit 5 Zeilen (Geschäftsjahre 2022-06-30 bis 2026-06-30), `period` = `FY`, `reportedCurrency` = `USD`. Alle Werte der konfigurierten Kennzahlen sind numerisch, und alle 9 Kennzahlen werden gefunden.
@@ -373,4 +373,102 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Hinweis Tarif:** Je Lauf fallen 3 FMP-Anfragen je Asset ohne Benchmark an, also heute 6. Im kostenlosen Tarif sind wenige hundert Anfragen pro Tag möglich [A]. Bei einem deutlich wachsenden Universum ist das zu beachten.
 
-**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 06 vorbereiten (FX-Kurse und Fundamentaldaten in EUR). Dafür ist ein Testabruf der Regel-Ticker `<Währung>EUR=X` vorgesehen.
+**Abnahme (2026-12-19):** Vom Nutzer abgenommen; Commit `7dbec67` durch den Nutzer (2026-12-13). `pytest` vor der Abnahme erneut ausgeführt: 180 bestanden (2026-12-19).
+
+**Nächster Schritt:** AP 06 (siehe unten).
+
+### AP 06 – FX-Kurse und Fundamentaldaten in EUR · ✅ abgenommen 2026-12-19
+
+**Testabruf Yahoo (Nutzer, 2026-12-19, 6 Anfragen ab 2019-12-20):**
+
+| Ticker | Zeilen | letzter Kurs |
+|---|---|---|
+| `EUR=X` | 1822 | 0,9373 |
+| `USDEUR=X` | 1822 | 0,9373 |
+| `GBPEUR=X` | 1822 | 1,1968 |
+| `CHFEUR=X` | 1821 | 1,075 |
+| `JPYEUR=X` | 1821 | 0,0058 |
+| `XXXEUR=X` | 0 | – (HTTP 404, von yfinance abgefangen) |
+
+- Die Regel-Ticker sind verfügbar. Damit ist das Risiko aus dem Steckbrief (Q18h [A]) ausgeräumt.
+- Alle Kurse geben EUR je Einheit Fremdwährung an (passend zu `rate_to_base`). `EUR=X` und `USDEUR=X` sind identisch, die Ausnahme `USD → EUR=X` bleibt.
+- Eine unbekannte Währung liefert eine leere Antwort ohne Ausnahme und wird als „kein Kurs“ behandelt.
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
+1. G1: `exchange_rates.json` wird zentral in `config/settings.py` geladen und geprüft (`settings.fx`: `base_currency`, `currency_ticker`). Eine fehlerhafte oder fehlende Datei bricht vor dem ersten Schreibzugriff ab (Q20g). Inhalt und Aufbau der Datei bleiben unverändert.
+2. G2: In drei Fällen gilt: protokollieren, EUR-Wert NaN (NULL), nie Faktor 1 (wie A-10).
+   - Ein Rohdatensatz hat keine `reported_currency`. Es gibt keinen Rückgriff auf `assets.currency`.
+   - Vor dem Berichtsdatum gibt es keinen Kurs.
+   - Ein Asset hat keine `currency`. Dann wird kein Kurs abgefragt.
+3. G3: Neues Modul `core/fx.py` (Ticker-Regel, Kurs zum Stichtag) ohne DB, wiederverwendet in AP 07. MIGRATION_PLAN Kap. 1.2 ist ergänzt.
+
+**Geänderte und neue Dateien:**
+- neu `sql/schema/08_fx_rates.sql`: PK (`currency`, `date`), `rate_to_base REAL NOT NULL`. Rohtabelle in `RAW_TABLES`, wird von `--raw` erfasst.
+- neu `sql/schema/09_fundamentals.sql`: PK wie `fundamentals_raw`, CHECK auf `period`, `value REAL` darf NULL sein (G2), FK auf `assets`. Abgeleitete Tabelle in `DERIVED_TABLES`, wird von `--derived` erfasst.
+- neu `core/fx.py`: `fx_ticker(currency, base, exceptions)` und `rates_as_of(dates, rates)` (letzter Kurs am oder vor dem Stichtag, sonst NaN).
+- neu `db/repositories/fx_rates.py`: `FxRateRepository` mit diesen Methoden:
+  - `required_currencies` liefert das früheste Datum je Währung aus `raw_prices` ⋈ `assets` und `fundamentals_raw`.
+  - `assets_without_currency`
+  - `upsert`
+  - `read_rates`
+- `db/repositories/fundamentals.py`: zusätzlich `read_raw` (eine Abfrage für alle Assets) und `replace_eur` (Ersetzen je Asset).
+- neu `pipeline/ingest_fx_rates.py`: ermittelt die Währungen ohne Basiswährung. Start je Währung = frühestes Datum − 7 Tage, Ende = heute. Voller Abruf mit Upsert. Abruffehler und leere Antworten werden je Währung protokolliert, der Lauf geht weiter. Nicht positive oder fehlende Kurse werden nicht gespeichert. Am Ende steht „FX rates loaded for x of y currencies“.
+- neu `pipeline/process_fundamentals.py`: `to_base_currency` rechnet alle Kennzahlen mit dem Kurs zum Berichtsdatum um (ffill). EUR-Werte bleiben unverändert, sonst greift G2. Das Ergebnis wird je Asset ersetzt.
+- `core/finance_adapter.py`: neu `get_fx_history(start)` (Schlusskurs bis heute, `end=None`, leer bei fehlenden Daten). `_fundamental_converter` wird nicht mehr genutzt (Löschung in AP 16). `fx_config` im Adapter bleibt für `_quote_converter`/`get_last_quote` (Altcode, Ablösung in AP 07/16).
+- `config/settings.py`: `FX_FILE`, `FxSettings`, `validate_fx_config` (Pflichtschlüssel, keine unbekannten Schlüssel, nicht leere Basiswährung und Ticker, keine Ausnahme für die Basiswährung). `build_settings(params, constants, fx_config=None)` nimmt ohne Angabe die versionierte Datei, `load_settings` liest alle drei Dateien.
+- `run_pipeline.py`: Schritte `INGEST FX RATES` nach `INGEST FUNDAMENTALS` und `PROCESS FUNDAMENTALS` nach `PROCESS PRICES`. Der MA-Schritt kommt in AP 09 dazwischen (Q18h).
+- Tests:
+  - neu `tests/unit/test_fx.py` und `tests/integration/test_fx_rates.py`
+  - ergänzt `tests/integration/test_data_pipeline.py`: gefälschter FX-Abruf; `fx_rates` und `fundamentals` im Idempotenz-Vergleich, der jetzt über alle Spalten sortiert; Schrittfolge nach Q18h
+  - ergänzt `tests/unit/test_settings.py`: Fixture kopiert `exchange_rates.json`, zwei Ladetests
+  - angepasst `tests/integration/test_schema.py`: `--derived` löscht jetzt auch `fundamentals`
+- Doku: MIGRATION_PLAN Kap. 1.2 (G1, G3), dieser Status.
+
+**Ersetzte Altteile:** `FinanceAdapter._fundamental_converter` ist funktional durch `process_fundamentals` und `fx_rates` ersetzt (Löschung in AP 16). `config/exchange_rates.json` enthält bereits nur die Ausnahmen zur Regel und bleibt inhaltlich unverändert; sie wird jetzt über `settings.fx` gelesen.
+
+**Hinweis für AP 07:** `rates_as_of` nimmt den letzten FX-Kurs am oder vor dem Stichtag. `main:_quote_converter` verbindet die FX-Kurse dagegen mit dem Kursindex und schreibt dann fort (`join` + `ffill`). Ein FX-Kurs an einem Tag ohne Aktienkurs wird dort ignoriert, und es gilt der Wert vom letzten Handelstag davor. Ob beide Varianten bei der Kursumrechnung gleiche Ergebnisse liefern, wird in AP 07 per Test geprüft. Ein Unterschied ist nur möglich, wenn der Kurs der Währung an einem Tag ohne Aktienkurs wechselt.
+
+**Tests (2026-12-19):** `pytest` → 210 bestanden (30 neu), auch mit `slow`.
+- U Ticker und Zeitraum: Regel `CHFEUR=X`/`JPYEUR=X`, Ausnahmen `USD`/`GBp`; Start = frühestes Datum − 7 Tage; Plan ohne Basiswährung; fehlende und nicht positive Kurse werden nicht gespeichert.
+- U Kurs zum Stichtag: am Tag selbst, Samstag und Montag nehmen den Freitagskurs; vor dem ersten Kurs und ohne Kurse NaN.
+- U Umrechnung (A-03, A-10):
+  - Alle Kennzahlen werden umgerechnet, auch Gleitkommawerte und negative Werte.
+  - Ein Berichtsdatum am Sonntag nimmt den Freitagskurs.
+  - EUR bleibt unverändert.
+  - Eine Währung ohne Kurse, ein Datum vor dem ersten Kurs und eine fehlende Berichtswährung ergeben NaN, nie den Rohwert.
+- U Adapter: Schlusskurs, `end=None`, leere Antwort und `None` ergeben eine leere Reihe.
+- U Konfiguration: Die versionierte Datei ist gültig; 8 Fehlerfälle; fehlende Datei; Laden aus `config_dir`.
+- I (Test-DB): Währungen und frühestes Datum aus Kursen und Fundamentaldaten. Die Basiswährung wird nie angefragt. Eine Währung ohne Kurs wird protokolliert, ebenso ein Asset ohne Währung. Ein zweiter Lauf erzeugt keine Kopien und übernimmt einen geänderten Kurs. Ein Abruffehler bricht nicht ab. `fundamentals` in EUR: CHF, USD mit Kurs vom Freitag, EUR unverändert, JPY NULL; veraltete Zeilen werden beim Ersetzen entfernt; das Ergebnis ist idempotent.
+- I Datenlauf: Nur USD wird geladen, ab 2024-06-24. EUR-Werte = Rohwert × Kurs. Zwei Läufe ergeben identische Tabellen. Die Schrittfolge entspricht Q18h.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 210 bestanden.
+2. Laufende Instanz von `app.py` beenden (`netstat -ano | findstr :8050` → kein Prozess).
+3. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`. Ein Neuaufbau ist nicht nötig, beide Tabellen entstehen über `CREATE … IF NOT EXISTS`. Im Log erwartet:
+   - START/SUCCESS für INGEST FX RATES und PROCESS FUNDAMENTALS
+   - „Upserted … FX rates for USD (EUR=X) from …“ und „FX rates loaded for 1 of 1 currencies“ (heute nur USD, alle drei Assets notieren und berichten in USD)
+   - „Replaced … fundamental values in EUR for asset_id … (0 without FX rate)“ für MSFT und NFLX (je so viele Werte wie in `fundamentals_raw`, bei MSFT 45)
+4. Prüfabfrage (schreibgeschützt):
+   ```sql
+   SELECT currency, MIN(date), MAX(date), COUNT(*), ROUND(MIN(rate_to_base), 4), ROUND(MAX(rate_to_base), 4)
+   FROM fx_rates GROUP BY currency;
+   ```
+   → nur `USD`, Beginn 7 Tage vor dem frühesten Datum aus Kursen und Fundamentaldaten (der erste Handelstag danach), Ende = letzter Handelstag, Kurse etwa 0,8–1,0.
+5. Stichprobe Umrechnung:
+   ```sql
+   SELECT a.ticker, r.report_date, r.measure, r.value AS usd, f.value AS eur, ROUND(f.value / r.value, 4) AS kurs
+   FROM fundamentals_raw r JOIN fundamentals f USING (asset_id, report_date, period, measure)
+   JOIN assets a USING (asset_id) WHERE r.measure = 'revenue' ORDER BY a.ticker, r.report_date;
+   ```
+   → `kurs` entspricht dem USD-Kurs am Berichtsdatum (bzw. vom letzten Handelstag davor), z. B. per `SELECT * FROM fx_rates WHERE currency = 'USD' AND date <= '<report_date>' ORDER BY date DESC LIMIT 1;`.
+6. `SELECT COUNT(*) FROM fundamentals_raw;` = `SELECT COUNT(*) FROM fundamentals;` und `SELECT COUNT(*) FROM fundamentals WHERE value IS NULL;` → 0.
+7. Zweiter Lauf `run_pipeline.py` → Zeilenzahlen von `fx_rates` (bis auf einen eventuell neuen Handelstag) und `fundamentals` unverändert.
+8. `.venv/Scripts/python.exe app.py` startet wie nach AP 05 (Fundamentaldaten zeigt das Dashboard erst ab AP 15).
+
+**Abnahme (2026-12-19):** Checkliste vom Nutzer erfolgreich ausgeführt. Commit durch den Nutzer noch offen.
+
+**Nächster Schritt:** AP 07 (siehe unten).
+
+### AP 07 – Vorverarbeitung, Indikatoren, Renditen · ⏳ Vorbereitung (2026-12-19)
+
+**Stand:** Steckbrief, Dateien, Referenzdaten und offene Fragen H1–H3 dem Nutzer vorgelegt; Freigabe zum Start offen. Commit von AP 06 durch den Nutzer steht noch aus.

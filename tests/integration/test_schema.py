@@ -66,7 +66,7 @@ def test_tables_for_scope_order():
 
 def test_reset_derived_keeps_raw_and_assets(filled_db):
     dropped = init_tables.reset_schema("derived")
-    assert dropped == ["price_features", "return_features"]
+    assert dropped == ["price_features", "return_features", "fundamentals"]
     assert _count(filled_db, "assets") == 1
     assert _count(filled_db, "raw_prices") == 1
     assert _count(filled_db, "price_features") == 0

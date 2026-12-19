@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-12 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-19 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
@@ -75,7 +75,7 @@ Regeln: Fachlogik kennt weder DB noch Dash (CLAUDE.md §5, F-10.08). Das Dashboa
 ### 1.2 Module
 | Modul | Status | Inhalt | F-IDs |
 |---|---|---|---|
-| `config/settings.py` | neu (**E-02**) | Laden und Prüfen von `parameter.json`/`constant.json` (Q20g); liefert ein Konfigurationsobjekt an die Einstiegspunkte | F-X.05, F-X.06 |
+| `config/settings.py` | neu (**E-02**) | Laden und Prüfen von `parameter.json`/`constant.json` (Q20g), ab AP 06 auch `exchange_rates.json` (Basiswährung, Ausnahmen zur FX-Ticker-Regel; Entscheidung G1); liefert ein Konfigurationsobjekt an die Einstiegspunkte | F-X.05, F-X.06 |
 | `config/parameter.example.json` | neu | versionierte Vorlage (Kap. 3) | F-X.06 |
 | `core/logging_config.py` | angepasst | `setup_logging()` wird von den Einstiegspunkten aufgerufen | F-X.07 |
 | `db/engine.py`, `db/connections.py` | angepasst | `SQLITE_PATH` relativ zum Projekt; Rücksetzen der Engine für Tests | F-X.07, F-X.08 |
@@ -84,6 +84,7 @@ Regeln: Fachlogik kennt weder DB noch Dash (CLAUDE.md §5, F-10.08). Das Dashboa
 | `db/repositories/` | neu (**E-01**) | ein Repository je Datenbereich: `assets`, `prices`, `fx_rates`, `fundamentals`, `stock_infos`, `ma_strategy`, `model_configs`, `model_versions`, `forecasts`, `pipeline_runs`; `AssetRepository` zieht aus `core/asset_adapter.py` hierher | F-01.x, F-03.x, F-X.04, F-09.x |
 | `core/finance_adapter.py` | angepasst | Kursabruf in Originalwährung, ein `.info` je Asset, FX-Abruf, FMP-Abruf; ohne Umrechnung und Live-Kurs | F-02.01, F-02.02, F-14.01, F-01.02 |
 | `core/metrics.py` | neu | Renditen, Gesamt-/ann. Rendite, Vola, Sharpe, Kumulierung, Korrelation, RMSE/MAE/MAPE; Konstante 252 (Q2c, Q7c) | F-06.03–F-06.07, F-08.03 |
+| `core/fx.py` | neu (AP 06, Entscheidung G3) | FX-Ticker-Regel mit Ausnahmen, Kurs zum Stichtag mit ffill (ohne Vorgängerwert NaN); ohne DB; genutzt von `ingest_fx_rates`, `process_fundamentals` und ab AP 07 `process_prices` | F-02.02, F-14.03 |
 | `core/indicators.py` | neu | SMA, EMA, RSI, MACD, ATR, OBV, rollierende Vola (aus `pipeline/process_prices.py` herausgelöst, ohne DB) | F-05.01–F-05.03, F-06.02 |
 | `core/strategy.py` | neu | MA-Backtest, Grid-Optimierung (Q4) | F-05.04, F-05.05 |
 | `core/portfolio.py` | neu (ersetzt `core/portfolio_generator.py`) | gemeinsames Fenster, Portfoliorendite, Optimierer, Gewichte, Long-Positionen, zukünftige Rendite, Custom-Umverteilung (Q20b–Q20d) | F-10.01–F-10.07, F-11.01–F-11.05 |

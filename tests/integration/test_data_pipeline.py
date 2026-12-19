@@ -12,7 +12,9 @@ from sqlalchemy import text
 from config.settings import build_settings
 from tests.regression.reference import TEST_TICKERS
 
-TABLES = ["assets", "raw_prices", "fundamentals_raw", "price_features", "return_features"]
+TABLES = ["assets", "raw_prices", "fundamentals_raw", "fx_rates", "price_features",
+          "return_features", "fundamentals"]
+USD_EUR = 0.9
 
 
 def fake_prices(ticker, n=180):
@@ -67,6 +69,12 @@ class FakeFinanceAdapter:
     def get_stock_infos(self):
         return {"longName": f"{self.tick} long", "shortName": f"{self.tick} short", "currency": "EUR", "quoteType": "ETF"}
 
+    def get_fx_history(self, start):
+        """Kurse wie `FinanceAdapter.get_fx_history`: konstanter Kurs ab `start` (nur EUR=X bekannt)."""
+        if self.tick != "EUR=X":
+            return pd.Series(dtype=float)
+        return pd.Series(USD_EUR, index=pd.bdate_range(start, "2025-07-04", name="Date"))
+
     def get_trade_data(self, start):
         if self.tick in self.failing:
             raise ConnectionError("Abruf fehlgeschlagen")
@@ -79,6 +87,7 @@ class FakeFinanceAdapter:
 def fake_sources(monkeypatch):
     import pipeline.ingest_assets
     import pipeline.ingest_fundamentals
+    import pipeline.ingest_fx_rates
     import pipeline.ingest_raw_prices
 
     FakeFinanceAdapter.failing, FakeFinanceAdapter.empty = set(), set()
@@ -86,6 +95,7 @@ def fake_sources(monkeypatch):
     monkeypatch.setattr(pipeline.ingest_assets, "FinanceAdapter", FakeFinanceAdapter)
     monkeypatch.setattr(pipeline.ingest_raw_prices, "FinanceAdapter", FakeFinanceAdapter)
     monkeypatch.setattr(pipeline.ingest_fundamentals, "FinanceAdapter", FakeFinanceAdapter)
+    monkeypatch.setattr(pipeline.ingest_fx_rates, "FinanceAdapter", FakeFinanceAdapter)
     return FakeFinanceAdapter
 
 
@@ -98,7 +108,8 @@ def test_settings(template_params, constants):
 
 
 def snapshot(engine):
-    return {t: pd.read_sql(f"SELECT * FROM {t} ORDER BY 1, 2, 3, 4", engine) for t in TABLES}
+    frames = {t: pd.read_sql(f"SELECT * FROM {t}", engine) for t in TABLES}
+    return {t: df.sort_values(list(df.columns)).reset_index(drop=True) for t, df in frames.items()}
 
 
 def runs(engine):
@@ -212,11 +223,32 @@ def test_fundamentals_raw_filled_and_updated(test_db, fake_sources, test_setting
 
 
 def test_fundamentals_step_follows_raw_prices():
-    """Schrittfolge nach Q18h: Rohpreise → Fundamentaldaten roh → Verarbeitung."""
+    """Schrittfolge nach Q18h: Rohpreise → Fundamentaldaten roh → FX → process_prices →
+    Fundamentaldaten EUR."""
     from run_pipeline import data_steps
 
     names = [name for name, _ in data_steps()]
-    assert names.index("INGEST RAW PRICES") < names.index("INGEST FUNDAMENTALS") < names.index("PROCESS PRICES")
+    order = ["INGEST RAW PRICES", "INGEST FUNDAMENTALS", "INGEST FX RATES",
+             "PROCESS PRICES", "PROCESS FUNDAMENTALS"]
+    assert [names.index(n) for n in order] == sorted(names.index(n) for n in order)
+
+
+def test_fx_rates_and_fundamentals_in_eur(test_db, fake_sources, test_settings):
+    """AP 06 (F-02.02, F-03.02, F-14.03): Assets in EUR, Fundamentaldaten in USD → nur USD
+    wird geladen, ab dem frühesten Berichtsdatum − 7 Tage; EUR-Werte = Rohwert × Kurs."""
+    from run_pipeline import run_data_pipeline
+
+    run_data_pipeline(test_settings)
+
+    fx = pd.read_sql("SELECT currency, MIN(date) AS first FROM fx_rates GROUP BY currency", test_db)
+    assert fx["currency"].tolist() == ["USD"]
+    assert fx["first"].tolist() == ["2024-06-24"]  # 2024-06-30 − 7 Tage = So 23.06. → erster Werktag
+    joined = pd.read_sql(
+        "SELECT r.value AS raw, f.value AS eur FROM fundamentals_raw r JOIN fundamentals f "
+        "USING (asset_id, report_date, period, measure)", test_db)
+    assert len(joined) == pd.read_sql("SELECT COUNT(*) AS n FROM fundamentals", test_db)["n"][0] > 0
+    np.testing.assert_allclose(joined["eur"], joined["raw"] * USD_EUR)
+    assert runs(test_db)["status"].tolist() == ["success"]
 
 
 def test_missing_asset_data_does_not_abort(test_db, fake_sources, test_settings, caplog):

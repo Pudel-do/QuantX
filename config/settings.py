@@ -1,7 +1,7 @@
 """Zentrales Laden und Prüfen der Konfiguration (F-X.05, F-X.06, Q20g).
 
-`parameter.json` (lokal, gitignored) und `constant.json` (versioniert) werden
-einmal geladen, mit der Standardbibliothek geprüft und als unveränderliches
+`parameter.json` (lokal, gitignored), `constant.json` und `exchange_rates.json`
+(beide versioniert) werden einmal geladen, mit der Standardbibliothek geprüft und als unveränderliches
 `Settings`-Objekt an die Einstiegspunkte übergeben. Alle gefundenen Fehler
 werden gesammelt und gemeinsam gemeldet (`SettingsError`), bevor ein
 Einstiegspunkt etwas schreibt.
@@ -27,6 +27,7 @@ CONFIG_DIR = PROJECT_ROOT / "config"
 PARAMETER_FILE = "parameter.json"
 TEMPLATE_FILE = "parameter.example.json"
 CONSTANT_FILE = "constant.json"
+FX_FILE = "exchange_rates.json"
 
 QUOTE_IDS = ("adj_close", "close")
 DISPLAY_NAME_FIELDS = ("short_name", "long_name")
@@ -110,6 +111,13 @@ class ForecastSettings:
 
 
 @dataclass(frozen=True)
+class FxSettings:
+    """Basiswährung und Ausnahmen zur FX-Ticker-Regel `<Währung><Basis>=X` (Q18h, AP 06)."""
+    base_currency: str
+    currency_ticker: dict[str, str]
+
+
+@dataclass(frozen=True)
 class Settings:
     universe: UniverseSettings
     data: DataSettings
@@ -119,6 +127,7 @@ class Settings:
     dashboard: DashboardSettings
     forecast: ForecastSettings
     constants: dict[str, Any]
+    fx: FxSettings
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +212,12 @@ CONSTANT_SPEC: dict[str, Any] = {
         "measures": ("list", "str"),
     },
     "port_keys": "object",
+}
+
+# `exchange_rates.json`: Basiswährung und Ausnahmen Währung → Yahoo-Ticker (Q18h)
+FX_SPEC: dict[str, Any] = {
+    "base_currency": "str",
+    "currency_ticker": "object",
 }
 
 
@@ -409,9 +424,41 @@ def validate_constants(constants: Any) -> list[str]:
     return errors
 
 
-def build_settings(params: dict, constants: dict) -> Settings:
-    """Erzeugt das Settings-Objekt aus geprüften Rohdaten; prüft vorher selbst."""
-    errors = validate_parameters(params) + validate_constants(constants)
+def validate_fx_config(fx_config: Any) -> list[str]:
+    """Prüft den Inhalt von `exchange_rates.json`; liefert alle Fehler (leer = gültig)."""
+    errors: list[str] = []
+    if not isinstance(fx_config, dict):
+        return [f"{FX_FILE}: erwartet Objekt, gefunden {type(fx_config).__name__}"]
+    _check_keys(fx_config, FX_SPEC, FX_FILE, errors)
+    base = fx_config.get("base_currency")
+    if isinstance(base, str) and not base.strip():
+        errors.append(f"{FX_FILE}.base_currency: darf nicht leer sein")
+    mapping = fx_config.get("currency_ticker")
+    if isinstance(mapping, dict):
+        for currency, ticker in mapping.items():
+            if not isinstance(ticker, str) or not ticker.strip():
+                errors.append(f"{FX_FILE}.currency_ticker.{currency}: erwartet nicht leeren Ticker ({ticker!r})")
+            if currency == base:
+                errors.append(f"{FX_FILE}.currency_ticker.{currency}: Basiswährung braucht keinen Ticker")
+    return errors
+
+
+def _read_versioned_fx_config() -> Any:
+    with (CONFIG_DIR / FX_FILE).open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def build_settings(params: dict, constants: dict, fx_config: dict | None = None) -> Settings:
+    """Erzeugt das Settings-Objekt aus geprüften Rohdaten; prüft vorher selbst.
+
+    `fx_config` = Inhalt von `exchange_rates.json`; ohne Angabe die versionierte
+    Datei unter `config/`.
+    """
+    if fx_config is None:
+        fx_config = _read_versioned_fx_config()
+    errors = (
+        validate_parameters(params) + validate_constants(constants) + validate_fx_config(fx_config)
+    )
     if errors:
         raise SettingsError(errors)
 
@@ -449,6 +496,10 @@ def build_settings(params: dict, constants: dict) -> Settings:
             tuning_search_space=f["tuning_search_space"],
         ),
         constants=copy.deepcopy(constants),
+        fx=FxSettings(
+            base_currency=fx_config["base_currency"],
+            currency_ticker=dict(fx_config["currency_ticker"]),
+        ),
     )
 
 
@@ -462,7 +513,7 @@ def _read_json(path: Path, errors: list[str]) -> Any:
 
 
 def load_settings(config_dir: Path | str | None = None) -> Settings:
-    """Lädt und prüft `parameter.json` und `constant.json` aus `config/`.
+    """Lädt und prüft `parameter.json`, `constant.json` und `exchange_rates.json` aus `config/`.
 
     Fehlt `parameter.json`, wird nicht automatisch kopiert, sondern mit
     Hinweis auf die Vorlage abgebrochen (Q20g a).
@@ -470,6 +521,7 @@ def load_settings(config_dir: Path | str | None = None) -> Settings:
     config_dir = Path(config_dir) if config_dir is not None else CONFIG_DIR
     parameter_path = config_dir / PARAMETER_FILE
     constant_path = config_dir / CONSTANT_FILE
+    fx_path = config_dir / FX_FILE
 
     errors: list[str] = []
     if not parameter_path.exists():
@@ -479,11 +531,14 @@ def load_settings(config_dir: Path | str | None = None) -> Settings:
         )
     if not constant_path.exists():
         errors.append(f"{constant_path} fehlt.")
+    if not fx_path.exists():
+        errors.append(f"{fx_path} fehlt.")
     if errors:
         raise SettingsError(errors)
 
     params = _read_json(parameter_path, errors)
     constants = _read_json(constant_path, errors)
+    fx_config = _read_json(fx_path, errors)
     if errors:
         raise SettingsError(errors)
-    return build_settings(params, constants)
+    return build_settings(params, constants, fx_config)

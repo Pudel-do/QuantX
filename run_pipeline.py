@@ -20,14 +20,18 @@ def data_steps():
     """
     from pipeline import ingest_assets
     from pipeline import ingest_fundamentals
+    from pipeline import ingest_fx_rates
     from pipeline import ingest_raw_prices
+    from pipeline import process_fundamentals
     from pipeline import process_prices
 
     return [
         ("INGEST ASSETS", ingest_assets.run),
         ("INGEST RAW PRICES", ingest_raw_prices.run),
         ("INGEST FUNDAMENTALS", ingest_fundamentals.run),
+        ("INGEST FX RATES", ingest_fx_rates.run),
         ("PROCESS PRICES", process_prices.run),
+        ("PROCESS FUNDAMENTALS", process_fundamentals.run),
     ]
 
 

@@ -47,6 +47,19 @@ class FinanceAdapter:
             end=end
         )
     
+    def get_fx_history(self, start):
+        """Wechselkurse eines FX-Tickers (z. B. `CHFEUR=X`) von Yahoo Finance
+        (F-02.02, Q18h): Schlusskurs ab `start` bis heute, ohne Umrechnung.
+
+        :param start: Startdatum des Abrufs
+        :return: Schlusskurse, Index = Datum; leer, wenn Yahoo nichts liefert
+        :rtype: Series
+        """
+        data = self._download_data(ticker=self.tick, start=start, end=None)
+        if data.empty or "Close" not in data.columns:
+            return pd.Series(dtype=float)
+        return data["Close"]
+
     def get_last_quote(self):
         actual_date = datetime.now()
         actual_business_date = get_business_day(date=actual_date)
@@ -91,7 +104,7 @@ class FinanceAdapter:
     
     def get_fundamental(self, fd_kpi):
         """Fundamentaldaten eines FMP-Endpunkts in Berichtswährung (F-14.01, Q3):
-        unveränderte Antwort, ohne Umrechnung (diese folgt in AP 06 über `fx_rates`).
+        unveränderte Antwort, ohne Umrechnung (diese erfolgt in `pipeline/process_fundamentals.py` über `fx_rates`).
 
         :param fd_kpi: FMP-Endpunkt aus `constant.json["fundamentals"]`
         :type fd_kpi: String

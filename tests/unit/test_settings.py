@@ -10,6 +10,7 @@ import pytest
 from config.settings import (
     CONFIG_DIR,
     CONSTANT_FILE,
+    FX_FILE,
     SettingsError,
     build_settings,
     load_settings,
@@ -229,6 +230,7 @@ def test_missing_constant_section(constants):
 @pytest.fixture
 def config_dir(tmp_path):
     shutil.copy(CONFIG_DIR / CONSTANT_FILE, tmp_path / CONSTANT_FILE)
+    shutil.copy(CONFIG_DIR / FX_FILE, tmp_path / FX_FILE)
     return tmp_path
 
 
@@ -249,3 +251,18 @@ def test_load_settings_invalid_json(config_dir):
 def test_load_settings_valid(config_dir, template_params):
     (config_dir / "parameter.json").write_text(json.dumps(template_params), encoding="utf-8")
     assert load_settings(config_dir).dashboard.display_name_field == "short_name"
+
+
+def test_load_settings_missing_fx_file(config_dir, template_params):
+    (config_dir / "parameter.json").write_text(json.dumps(template_params), encoding="utf-8")
+    (config_dir / FX_FILE).unlink()
+    with pytest.raises(SettingsError) as exc:
+        load_settings(config_dir)
+    assert "exchange_rates.json fehlt" in str(exc.value)
+
+
+def test_load_settings_reads_fx_config(config_dir, template_params):
+    (config_dir / "parameter.json").write_text(json.dumps(template_params), encoding="utf-8")
+    (config_dir / FX_FILE).write_text(
+        json.dumps({"base_currency": "EUR", "currency_ticker": {"CHF": "CHF_TEST=X"}}), encoding="utf-8")
+    assert load_settings(config_dir).fx.currency_ticker == {"CHF": "CHF_TEST=X"}
