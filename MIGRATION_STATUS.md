@@ -98,8 +98,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ✅ | `pytest` 210 grün (2026-12-19, auch mit `slow`); vom Nutzer abgenommen 2026-12-19 (Commit `ae8a17f`) |
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ✅ | `pytest` 235 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Checkliste Punkt 4/6 korrigiert, s. Protokoll) |
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ✅ | `pytest` 269 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `8962965`) |
-| 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | 🧪 | `pytest` 294 grün (2026-12-19, inkl. R gegen `main`); Abnahme durch den Nutzer offen |
-| 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ⏳ | – |
+| 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ✅ | `pytest` 294 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d877b94`) |
+| 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | 🧪 | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); Abnahme durch den Nutzer offen |
 | 11 | Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung | F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Tuning/Refit in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (nur nach Freigabe) | ⏳ | – |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ⏳ | – |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
@@ -608,7 +608,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `8962965`.
 
-### AP 09 – MA-Strategie · 🧪 umgesetzt 2026-12-19, Abnahme offen
+### AP 09 – MA-Strategie · ✅ abgenommen 2026-12-19
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
 1. J1: `market_return` und `strategy_return` werden als Rendite exp(Σr) − 1 gespeichert (über `metrics.total_return`), `main` speicherte Bruttofaktoren. Die Outperformance als Differenz ist zahlenmäßig gleich wie in `main`, das Ranking ebenso.
@@ -707,4 +707,87 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
    → `gespeichert` = `berechnet` bis auf Rundung.
 7. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 08. Die MA-Grafiken folgen erst in AP 15.
 
-**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 10 vorbereiten (ML-Kern und Modellkonfigurationen, Größe L).
+**Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `d877b94`.
+
+### AP 10 – ML-Kern und Modellkonfigurationen · 🧪 umgesetzt 2026-12-19, Abnahme offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
+1. L1: Der Altcode aus `core/models.py` (`OneStepLSTM` alt, `MultiStepLSTM`, `ArimaModel`, `DummyModel`, Tuning) und aus `core/base_model.py` liegt unverändert in `core/legacy_models.py` und `core/legacy_base_model.py`. Einzige Änderung ist die Importzeile von `BaseModel`. Die Altskripte `ForecastModeling.py` und `core/file_adapter.py` importieren von dort. Gelöscht wird in AP 16, das alte Tuning dient AP 11 als Vorlage. `core/base_model.py` und `core/models.py` enthalten nur den neuen Code und importieren weder `kerastuner` noch `pmdarima` noch `misc.utils`.
+2. L2: Der Fingerabdruck ist SHA-256 über das normalisierte JSON (sortierte Schlüssel, Zahlen nach Typ vereinheitlicht). Er enthält die Zielspalte, aber weder `name` noch `prediction_days`.
+3. L3: **Seed-Standardwert 42** (`forecast.defaults.seed`), je Konfiguration überschreibbar. `enable_op_determinism` bleibt aus (Q19g). MIGRATION_PLAN Kap. 3 ist ergänzt.
+4. L4: Mindesthistorie ab `data_start`: Holdout (`prediction_days + sequence_length`) plus Train und Val mit je ≥ 2 · `sequence_length` Zeilen. Mit den Standardwerten (20 / 0,75 / 90) sind das **267 Zeilen** (Holdout 110, Train 117, Val 40). Bei weniger Zeilen gibt es `InsufficientHistoryError`; das Überspringen und Protokollieren übernimmt die Forecast-Pipeline (AP 11).
+5. L5: Erlaubte Features sind die Wertspalten von `price_features` und `return_features`. Die Zielspalte ist kein Feature. Spaltenfolge: Features in der Reihenfolge der Konfiguration, dann das Ziel. Die Zuordnung läuft über den Namen.
+6. L6: Verworfen werden nur Zeilen mit NaN in den gewählten Features oder im Ziel, und sie werden gezählt.
+7. L7: Kehrt ein früherer Fingerabdruck unter demselben Namen zurück, wird die bestehende Zeile reaktiviert. Je Asset und Name ist höchstens eine Standardkonfiguration aktiv.
+
+**Geänderte und neue Dateien:**
+- neu `core/model_configs.py`:
+  - `ConfigDefinition`, `normalize`, `validate` (Listenlängen = `n_layers`, Wertebereiche, erlaubte Scaler, Optimierer, Aktivierungen und Modelltypen, Features), `fingerprint`, `make_definition`
+  - `build_configs(settings, target_column, allowed_columns)`: ungültige Konfigurationen werden protokolliert und ausgelassen (Q19c)
+  - `from_stored`
+- neu `sql/schema/11_model_configs.sql`: DDL nach Plan Kap. 2 (UNIQUE `asset_id, name, fingerprint`, CHECK `origin`, Tuning-Spalten).
+- `db/init_tables.py`: `model_configs` in `HISTORY_TABLES`.
+- neu `db/repositories/model_configs.py`: `sync` (eine Transaktion, Ergebnis als `SyncResult`), `active`.
+- `db/repositories/prices.py`: + `model_data_columns()`, `read_model_data(asset_id, columns, data_start)` (Join `price_features` ⋈ `return_features`, Spalten gegen das Schema geprüft).
+- `core/base_model.py` neu:
+  - `model_frame`, `split_sizes`, `has_min_history`, `min_history_rows`, `InsufficientHistoryError`
+  - `BaseModel(config, prediction_days)` mit `split` (wie `main:_data_split`)
+- `core/models.py` neu:
+  - `create_sequences` über `sliding_window_view`
+  - `OneStepLSTM(config, prediction_days)`: `fit_scalers`/`transform`/`inverse_target` (ein Scaler je Spalte), `build_model` (A-17), `initial_model` (Seed vor dem Bau), `fit(data, mode='evaluation'|'full', epochs, log_dir)` mit Ergebnis `FitResult` und `best_epoch`, `recursive_forecast`, `predict(context, horizon, target_dates=None)` mit `horizon_step`, `target_date` und `value`
+- neu `core/legacy_models.py`, `core/legacy_base_model.py` (L1); `ForecastModeling.py` und `core/file_adapter.py`: je eine Importzeile.
+- Tests:
+  - neu `tests/unit/test_model_configs.py`, `tests/unit/test_model_configs_repository.py`, `tests/unit/test_models.py`, `tests/regression/test_model_data_reference.py`
+  - neu `tests/regression/legacy/models.py`: eingefrorene Kopie von `_create_sequences`/`_predict` aus `main` @ `d9fe228`, `core/models.py:294-316, 427-443`. Attribute sind als Parameter übergeben, und es werden zusätzlich die vollständigen Schritte gesammelt.
+  - ergänzt `tests/integration/test_schema.py` (Zielschema `model_configs`)
+- Doku: MIGRATION_PLAN Kap. 1.2 (L1) und Kap. 3 (Seed), dieser Status.
+
+**Optimierungen (Regel 8):**
+- Sequenzen über `sliding_window_view`. Nachweis: Arrays identisch mit der Altfunktion (`assert_array_equal`).
+- Rekursive Prognose über `model(x, training=False)`. Nachweis: alle Schritte gleich der Schleife mit `model.predict` innerhalb 1e-6.
+
+**Ersetzte Altteile:** `ForecastModeling.merge_features`, `data_cleaning`, `filter_model_featuers`, `get_feature_scaler` (funktional ersetzt). Ebenso abgelöst sind `core/base_model.py` alt (`_data_split`, `_data_scaling`, `_create_model_id`), `OneStepLSTM.preprocess_data`/`build_model`/`train`/`_create_sequences`/`predict`/`_predict` und `misc/utils.get_log_path` (ersetzt durch `log_dir`; der Pfad folgt in AP 11). Der Altcode liegt bis AP 16 in `core/legacy_*.py`.
+
+**Tests (2026-12-19):** `pytest` → 342 bestanden (48 neu), inkl. `slow` und `regression`.
+- U Konfigurationen:
+  - Zusammenführen und Überschreiben, Vorlage gültig mit Seed 42
+  - Fingerabdruck stabil, gleich bei `0`/`0.0`, unabhängig vom Namen; geändert bei Seed, Feature-Reihenfolge und Zielspalte
+  - zwölf ungültige Definitionen werden abgelehnt, ebenso unbekannte Features
+  - eine ungültige Konfiguration wird protokolliert und ausgelassen
+  - `prediction_days` je Konfiguration wird abgelehnt (Q19h)
+- U Repository (Test-DB):
+  - neu und unverändert
+  - geändert ergibt alte inaktiv und neue aktiv
+  - entfernt ergibt inaktiv ohne Löschen
+  - Reaktivierung (L7)
+  - getunte Konfiguration bleibt unberührt
+  - `active`
+  - `read_model_data`: Join, NaN, Spaltenprüfung
+- U Modell:
+  - `model_frame` (L6), Aufteilung wie `main`, Mindesthistorie (L4)
+  - Sequenzen gleich der Altfunktion
+  - Schichten gleich der Konfiguration (A-17)
+  - gleicher Seed ergibt gleiche Startgewichte, anderer Seed andere
+  - Zielwert aus der benannten Spalte, unabhängig von der Spaltenfolge (A-11)
+  - Werktage und `horizon_step` (A-18)
+  - Fehlerfälle
+- U/I `slow`:
+  - Scaler je Spalte, gefittet auf Train bzw. auf allen Daten (A-16)
+  - zwei Trainings mit Seed 42 ergeben dieselbe `best_epoch` und einen Holdout-RMSE innerhalb 1e-3 relativ
+  - Full-Fit läuft genau 3 Epochen ohne Validierung
+  - rekursive Prognose gleich `main` innerhalb 1e-6
+  - Testparameter: 1 LSTM-Schicht mit 8 Neuronen, `sequence_length` 5, `prediction_days` 10, 3–4 Epochen, Daten aus `default_rng(0)`
+- R (Test-Ticker): Modelldaten aus `price_features`/`return_features` gleich `model_data.pkl` auf allen Referenztagen (1e-9); Referenztage sind eine Teilmenge, verworfen wird nur im Vorlauf.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 342 bestanden (Laufzeit etwa 1 Minute, TensorFlow-Meldungen beim Start sind normal).
+2. Kein `reset-schema` nötig. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success` (legt `model_configs` über `CREATE TABLE IF NOT EXISTS` an).
+3. Prüfabfrage (schreibgeschützt): `SELECT COUNT(*) FROM model_configs;` → 0. Die Tabelle wird erst von der Forecast-Pipeline in AP 11 gefüllt.
+4. Kurzer Rauchtest auf echten Daten, nur lesend aus `db/data.db`, ohne Schreiben; das Modell wird nicht gespeichert. Er dauert je nach Rechner 1–3 Minuten:
+   ```
+   .venv/Scripts/python.exe -c "from dotenv import load_dotenv; load_dotenv(); from config.settings import load_settings; from core.model_configs import build_configs; from core.base_model import model_frame; from core.models import OneStepLSTM; from db.repositories.prices import PriceRepository; from db.repositories.assets import AssetRepository; s=load_settings(); repo=PriceRepository(); cfg=build_configs(s, s.data.quote_id, repo.model_data_columns())[0]; aid=AssetRepository().get_ticker_ids()['MSFT']; df,drop=model_frame(repo.read_model_data(aid, cfg.columns, cfg['data_start']), cfg); m=OneStepLSTM(cfg, s.forecast.prediction_days); r=m.fit(df); print(len(df), drop, r.best_epoch, r.epochs_run); print(m.predict(df, 5))"
+   ```
+   → Ausgabe: Zeilenzahl (≥ 267), verworfene Zeilen (etwa 15–30, Vorlauf), `best_epoch` ≤ `epochs_run` ≤ 75, dann fünf Prognosezeilen mit `horizon_step` 1–5, Werktagen ab dem nächsten Werktag und Werten in der Größenordnung des aktuellen MSFT-Kurses in EUR.
+5. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 09.
+
+**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 11 vorbereiten (Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung; Größe L).

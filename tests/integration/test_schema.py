@@ -161,3 +161,32 @@ def test_ma_strategy_matches_target_schema(test_db):
         "outperformance", "use_train", "train_ratio", "sample_start", "sample_end", "optimized_at"]
     assert insp.get_pk_constraint("ma_strategy")["constrained_columns"] == ["asset_id"]
     assert "ma_strategy" in init_tables.DERIVED_TABLES
+
+
+def test_model_configs_matches_target_schema(test_db):
+    """AP 10 (MIGRATION_PLAN Kap. 2, Q19e, Q19g, Q19h): Historientabelle, eindeutig je Asset,
+    Name und Fingerabdruck, Herkunft geprüft."""
+    import pytest
+    import sqlalchemy
+    from sqlalchemy import inspect, text
+
+    insp = inspect(test_db)
+    assert [c["name"] for c in insp.get_columns("model_configs")] == [
+        "config_id", "asset_id", "name", "origin", "fingerprint", "definition", "model_type",
+        "target_column", "features", "sequence_length", "scaler", "data_start", "seed", "is_active",
+        "created_at", "tuned_at", "tuning_data_end", "tuning_search_space", "tuning_best_val_loss",
+        "tuning_trials"]
+    assert insp.get_pk_constraint("model_configs")["constrained_columns"] == ["config_id"]
+    assert "model_configs" in init_tables.HISTORY_TABLES
+    row = ("INSERT INTO model_configs (asset_id, name, origin, fingerprint, definition, model_type, "
+           "target_column, features, sequence_length, scaler, data_start, seed, is_active, created_at) "
+           "VALUES (1, 'default', :origin, 'abc', '{}', 'OneStepLSTM', 'adj_close', '[]', 20, "
+           "'StandardScaler', '2020-01-01', 42, true, '2026-01-01 00:00:00')")
+    with test_db.begin() as conn:
+        conn.execute(text(row), {"origin": "parameter"})
+    with pytest.raises(sqlalchemy.exc.IntegrityError):
+        with test_db.begin() as conn:
+            conn.execute(text(row), {"origin": "parameter"})  # UNIQUE (asset_id, name, fingerprint)
+    with pytest.raises(sqlalchemy.exc.IntegrityError):
+        with test_db.begin() as conn:
+            conn.execute(text(row.replace("'abc'", "'def'")), {"origin": "manual"})  # CHECK origin

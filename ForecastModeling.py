@@ -4,7 +4,7 @@ import warnings
 from mttkinter import mtTkinter as tk
 from core.file_adapter import FileAdapter
 from misc.utils import *
-from core.models import OneStepLSTM, MultiStepLSTM, ArimaModel
+from core.legacy_models import OneStepLSTM, MultiStepLSTM, ArimaModel
 from core.finance_adapter import FinanceAdapter
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, root_mean_squared_error

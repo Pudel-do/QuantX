@@ -89,7 +89,7 @@ Regeln: Fachlogik kennt weder DB noch Dash (CLAUDE.md §5, F-10.08). Das Dashboa
 | `core/strategy.py` | neu | MA-Backtest, Grid-Optimierung (Q4) | F-05.04, F-05.05 |
 | `core/portfolio.py` | neu (ersetzt `core/portfolio_generator.py`) | gemeinsames Fenster, Portfoliorendite, Optimierer, Gewichte, Long-Positionen, zukünftige Rendite, Custom-Umverteilung (Q20b–Q20d) | F-10.01–F-10.07, F-11.01–F-11.05 |
 | `core/model_configs.py` | neu | Standardwerte zusammenführen, Normalisieren, Fingerabdruck, Prüfung (Q19h) | F-09.01 |
-| `core/base_model.py`, `core/models.py` | angepasst | nur `OneStepLSTM`: Aufteilung, Skalierung, Netz, Training, Prognose, Holdout-Bewertung, Artefakte speichern/laden | F-07.01–F-07.08, F-08.01, F-09.03 |
+| `core/base_model.py`, `core/models.py` | angepasst (Altcode bis AP 16 unverändert in `core/legacy_base_model.py`/`core/legacy_models.py`, Entscheidung L1 in AP 10) | nur `OneStepLSTM`: Aufteilung, Skalierung, Netz, Training, Prognose, Holdout-Bewertung, Artefakte speichern/laden | F-07.01–F-07.08, F-08.01, F-09.03 |
 | `core/dashboard_adapter.py` | angepasst (**E-04**) | Lesen über Views, Cache mit `run_id`, Anzeigename, Aufruf der Fachlogik; liefert DataFrames, keine Figuren | F-13.02, F-01.07 |
 | `pipeline/ingest_assets.py` | angepasst | Assets anlegen, Stammdaten und Stock-Infos aus einem `.info`, Flags | F-01.01–F-01.05, F-14.04, F-14.05 |
 | `pipeline/ingest_raw_prices.py` | angepasst | Rohpreise in Originalwährung, Upsert | F-02.01, F-03.01 |
@@ -186,7 +186,7 @@ Alle Schlüssel sind Pflicht; die Prüfregeln stehen in Q20g. Werte unten = heut
 | Neu | `forecast_ticker`, `risk_free_rate`, `display_name_field`, MA-Grids, `model_files_keep` (N aus Q5b), `defaults`/`configs`, `tuning_search_space`, `seed`, `optimizer`, `learning_rate` | Q2a, Q4, Q5b, Q5g, Q16, Q19e, Q19g, Q19h |
 | **E-07 `quote_id`** | Werte sind Spaltennamen von `price_features` (`adj_close` \| `close`) statt der Altkonstante `ADJUSTED_CLOSE`; `constant.json["columns"]` entfällt (F-X.05) | Q3b, Q14 |
 | `constant.json` | bleibt: `dashboard` (Anzeigenamen der Spalten), `fundamentals` (Endpunkte, Kennzahlen, Q10c), `port_keys` ohne `equal`; entfällt: `datamodel`, `columns` | F-X.05 |
-| Seed-Wert | Beispielwert 42; der Wert wird in AP 10 festgelegt und dokumentiert (CLAUDE.md §8) | Q19g |
+| Seed-Wert | **42** (festgelegt in AP 10, Entscheidung L3), je Konfiguration überschreibbar; `enable_op_determinism` aus, Restunterschiede über Toleranzen in Tests (CLAUDE.md §8) | Q19g |
 
 ## 4. Arbeitspakete: Schnitt und Reihenfolge
 

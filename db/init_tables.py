@@ -38,6 +38,7 @@ MASTER_TABLES: tuple[str, ...] = (
     "assets",
 )
 HISTORY_TABLES: tuple[str, ...] = (
+    "model_configs",  # AP 10; vor `assets` gelöscht (nur --all)
     "stock_infos",
     "pipeline_runs",
 )

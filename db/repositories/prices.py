@@ -2,7 +2,7 @@
 Kurs in `price_features` (AP 09)."""
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from db.engine import get_engine
 from misc.schema_utils import upsert
@@ -37,3 +37,33 @@ class PriceRepository:
         with get_engine().connect() as conn:
             rows = conn.execute(text(sql), {"asset_id": int(asset_id)}).fetchall()
         return pd.Series([r[1] for r in rows], index=[r[0] for r in rows], name=quote_id, dtype=float)
+
+    def model_data_columns(self) -> dict[str, str]:
+        """Wertspalten der Modelldaten (L5): Spaltenname → Tabelle (`price_features` bzw.
+        `return_features`), ohne `asset_id` und `date`."""
+        insp = inspect(get_engine())
+        columns: dict[str, str] = {}
+        for table in ("price_features", "return_features"):
+            for col in insp.get_columns(table):
+                if col["name"] not in ("asset_id", "date"):
+                    columns.setdefault(col["name"], table)
+        return columns
+
+    def read_model_data(self, asset_id: int, columns: list[str], data_start: str) -> pd.DataFrame:
+        """Modelldaten eines Assets ab `data_start` (F-07.01, AP 10): gewünschte Spalten aus
+        `price_features` und `return_features` je Handelstag, Index = Datum (DatetimeIndex),
+        aufsteigend. Fehlende Werte bleiben NaN; das Verwerfen übernimmt die Fachlogik (L6)."""
+        available = self.model_data_columns()
+        unknown = [c for c in columns if c not in available]
+        if unknown:
+            raise ValueError(f"Unbekannte Spalten der Modelldaten: {', '.join(unknown)}")
+        alias = {"price_features": "p", "return_features": "r"}
+        select = ", ".join(f"{alias[available[c]]}.{c}" for c in columns)
+        sql = (f"SELECT p.date, {select} FROM price_features p "
+               "LEFT JOIN return_features r ON r.asset_id = p.asset_id AND r.date = p.date "
+               "WHERE p.asset_id = :asset_id AND p.date >= :data_start ORDER BY p.date")
+        with get_engine().connect() as conn:
+            rows = conn.execute(text(sql), {"asset_id": int(asset_id), "data_start": str(data_start)}).fetchall()
+        df = pd.DataFrame(rows, columns=["date"] + list(columns))
+        df.index = pd.DatetimeIndex(pd.to_datetime(df.pop("date")), name="date")
+        return df.astype(float)

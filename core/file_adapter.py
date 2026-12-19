@@ -4,7 +4,7 @@ import logging
 import keras
 import os
 from misc.utils import read_json
-from core.models import DummyModel
+from core.legacy_models import DummyModel
 
 
 class FileAdapter:
