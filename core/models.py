@@ -14,7 +14,9 @@ Optimierungen (Regel 8): Sequenzen über `sliding_window_view`, rekursive Progno
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 
+import joblib
 import keras
 import numpy as np
 import pandas as pd
@@ -23,7 +25,10 @@ from numpy.lib.stride_tricks import sliding_window_view
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from core.base_model import BaseModel
+from core.metrics import forecast_errors
 
+MODEL_FILE = "model.keras"
+SCALER_FILE = "scalers.joblib"
 SCALER_CLASSES = {"StandardScaler": StandardScaler, "MinMaxScaler": MinMaxScaler}
 FIT_MODES = ("evaluation", "full")
 
@@ -181,3 +186,43 @@ class OneStepLSTM(BaseModel):
             raise ValueError(f"{len(target_dates)} Zieltage für {horizon} Schritte")
         return pd.DataFrame({"horizon_step": np.arange(1, int(horizon) + 1),
                              "target_date": target_dates, "value": values})
+
+    # --- Holdout-Bewertung (F-08.01, F-08.02; AP 11a) --------------------------------------
+
+    def evaluate_holdout(self, data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+        """Holdout-Prognose nach Q19a (A-15): Kontext = erste `sequence_length` Tage des Holdouts,
+        bewertet werden die letzten `prediction_days` Tage (für alle Konfigurationen gleich).
+
+        Voraussetzung: `fit(data, mode='evaluation')` (Scaler aus dem Trainingsteil, A-16).
+        Rückgabe: Prognose (`horizon_step`, `target_date` = Handelstag, `value`) und Kennzahlen
+        aus `metrics.forecast_errors` (`rmse`, `mae`, `mape`, `n_obs`, ungerundet).
+        """
+        holdout = self.split(data).holdout
+        s = self.config["sequence_length"]
+        context, actual = holdout.iloc[:s], holdout.iloc[s:]
+        forecast = self.predict(context, len(actual), target_dates=actual.index)
+        errors = forecast_errors(actual[self.config.target_column].to_numpy(), forecast["value"].to_numpy())
+        return forecast, errors
+
+    # --- Artefakte (F-09.03; AP 11a) --------------------------------------------------------
+
+    def save(self, directory) -> None:
+        """Speichert Netz (`model.keras`) und Scaler (`scalers.joblib`) im Verzeichnis (Q5)."""
+        if self.model is None:
+            raise RuntimeError("Modell ist nicht trainiert")
+        directory = Path(directory)
+        directory.mkdir(parents=True, exist_ok=True)
+        self.model.save(directory / MODEL_FILE)
+        joblib.dump({"columns": self.columns, "scalers": self.scalers}, directory / SCALER_FILE)
+
+    @classmethod
+    def load(cls, config, prediction_days: int, directory) -> "OneStepLSTM":
+        """Lädt ein gespeichertes Modell; die Spaltenfolge muss zur Konfiguration passen."""
+        directory = Path(directory)
+        model = cls(config, prediction_days)
+        stored = joblib.load(directory / SCALER_FILE)
+        if stored["columns"] != model.columns:
+            raise ValueError(f"Spalten der Artefakte {stored['columns']} passen nicht zu {model.columns}")
+        model.scalers = stored["scalers"]
+        model.model = keras.models.load_model(directory / MODEL_FILE)
+        return model

@@ -35,6 +35,13 @@ class AssetRepository:
             rows = conn.execute(text(sql + " ORDER BY ticker")).fetchall()
         return {ticker: asset_id for ticker, asset_id in rows}
 
+    def get_forecast_ticker_ids(self) -> dict[str, int]:
+        """Zuordnung Ticker → `asset_id` der Assets mit `forecast_flag = true` (Q5g, AP 11a)."""
+        with get_engine().connect() as conn:
+            rows = conn.execute(text(
+                "SELECT ticker, asset_id FROM assets WHERE forecast_flag = true ORDER BY ticker")).fetchall()
+        return {ticker: asset_id for ticker, asset_id in rows}
+
     def upsert_master_data(self, df: pd.DataFrame) -> None:
         """Legt Assets an bzw. aktualisiert ihre Stammdaten (Q16, Q5g).
 

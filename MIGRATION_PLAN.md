@@ -204,7 +204,8 @@ Gegenüber dem vorläufigen Schnitt (0.3) sind FX und die EUR-Fundamentaldaten h
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | 07 | unverändert | eingeschränkt |
 | 09 | MA-Strategie | F-05.04–F-05.06 | 07, 08 | + MA-Strategie (Datenpipeline vollständig) | eingeschränkt |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | 07 | Datenpipeline vollständig | eingeschränkt |
-| 11 | Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung | F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 | 08, 10 | + `run_forecast_pipeline.py` | eingeschränkt |
+| 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | 08, 10 | + `run_forecast_pipeline.py` | eingeschränkt |
+| 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 (+ `deactivate-tuned`, `--tune`) | 11a | + `--tune`, Aufbewahrung | eingeschränkt |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | 02, 03, 07 | – | Gerüst: Auswahl, Regler, Styling, Cache |
 | 13 | Market-Sektion | F-12.04–F-12.06 | 08, 12 | – | **Market wieder vollständig** (Ende von Regel 6) |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | 08, 11, 12 | – | + Portfolio |
@@ -213,9 +214,10 @@ Gegenüber dem vorläufigen Schnitt (0.3) sind FX und die EUR-Fundamentaldaten h
 
 Hinweise:
 - F-X.03 (Orchestrierung) legt in AP 02 den Rahmen; jedes folgende AP hängt seinen Pipeline-Schritt dort ein. Reihenfolge nach Q18h: Schema → Assets/Stammdaten/Stock-Infos → Rohpreise → Fundamentaldaten roh → FX → `process_prices` → MA-Strategie → Fundamentaldaten EUR.
-- F-01.06 (Asset entfernen) liegt in AP 11, weil erst dort alle asset-bezogenen Tabellen existieren; `run_maintenance.py` entsteht in AP 01 mit `reset-schema` (F-X.01).
+- F-01.06 (Asset entfernen) liegt in AP 11b, weil erst dort alle asset-bezogenen Tabellen existieren; `run_maintenance.py` entsteht in AP 01 mit `reset-schema` (F-X.01).
 - F-X.01 liegt in AP 01, weil die Test-DB-Fixture (F-X.08) das Schema anlegt und F-X.05 den Parameter `env` entfernt, den `db/init_tables.py` heute liest.
-- F-09.10 (Ordner `models/` löschen) liegt in AP 11 und erfolgt nur nach ausdrücklicher Freigabe (Q6e).
+- F-09.10 (Ordner `models/` löschen) liegt in AP 11a und erfolgt nur nach ausdrücklicher Freigabe (Q6e); umgesetzt als manueller Schritt des Nutzers vor dem ersten Forecast-Lauf (Entscheidung M6).
+- AP 11 ist nach Freigabe (Entscheidung M0, 2026-12-19) in 11a und 11b geteilt (Risiko aus Kap. 6.6).
 - F-01.07 (Anzeigename) liegt in AP 12, weil er an genau einer Stelle im Dashboard-Adapter aufgelöst wird.
 - Die Zuordnung ist vollständig: alle 105 Zeilen der Matrix genau einmal (per Skript geprüft).
 
@@ -328,15 +330,25 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Abnahme:** Training und Prognose für ein Asset im Test lauffähig; Seed-Standardwert festgelegt und dokumentiert.
 - **Risiken:** Nichtdeterminismus von TensorFlow (Toleranzen, Q19g); Laufzeit der ML-Tests (Marker `slow`).
 
-### AP 11 – Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung · Größe L
-- **Ziel:** vollständiger Ablauf „Forecast/Refit“ nach Q5, Q19 und Q20k als eigener Einstiegspunkt.
-- **F-IDs:** F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 · **Abh.:** 08, 10
-- **Ersetzte Altteile:** `ForecastModeling.model_building`, `model_backtesting`, Skriptteil `__main__`; `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp` (Import `keras_tuner`), `evaluate`, `_new_data_check`, `_refit_model`; `misc/utils.get_best_modelid`, `create_in_pred_fig`/`plot_to_image` (angepasst); `FileAdapter.save_model`/`load_model`; Parameter `use_hp_tuning`, `use_model_training`; Ordner `models/` (Altmodelle).
-- **Dateien:** `sql/schema/` (`model_versions`, `forecasts`, Index), `sql/dashboard/` (`v_active_model`, `v_latest_future_forecast`, `v_forecast_backtest`), `db/repositories/model_versions.py`, `db/repositories/forecasts.py`, `pipeline/forecast/refit.py`, `tuning.py`, `retention.py`, `run_forecast_pipeline.py`, `run_maintenance.py` (`remove-asset`, `deactivate-tuned`), `core/models.py` (Holdout-Bewertung, Artefakte).
-- **Optimierungen:** Auswahl per SQL statt Laden aller Pickles (bereits Q7c).
-- **Tests:** U „perfekter“ Prognostiker → RMSE = 0 (A-15); U Bedarfsprüfung: keine Version, `data_end` veraltet, `prediction_days` geändert, `--force-refit` (Q19i); I Refit erzeugt neue Zeile, Vorgänger unverändert (A-12); I Auswahl per SQL gegen synthetische Metadaten, nur gleicher Horizont; I Full-Fit: `data_end` = letzter Datentag, Kennzahlen übernommen (A-13); I zweiter Lauf ohne neue Daten erzeugt keine Prognose (Q20k); I Aufbewahrung: Dateien der letzten N Versionen plus aktive, `artifacts_removed` gesetzt; I `forecast_flag` entfernt → aktive Version deaktiviert (F-09.09); I Backtest-View mit Feiertag im Horizont (A-18); I ohne erfolgreichen Datenlauf → Abbruch; I `remove-asset` mit Rückfrage; I (slow) Tuning mit Mini-Suchraum erzeugt `origin = 'tuned'`, höchstens eine aktive je Asset.
-- **Abnahme:** `run_forecast_pipeline.py` erzeugt für die Prognose-Ticker Versionen, Holdout-Kennzahlen und `future`-Prognosen; Ordner `models/` erst nach ausdrücklicher Freigabe gelöscht (Q6e).
-- **Risiken:** größtes AP; ist es in der Umsetzung zu groß, wird eine Teilung (z. B. Tuning und Wartung abtrennen) vorgeschlagen und erst nach Freigabe als Planänderung vorgenommen.
+### AP 11a – Bewertung, Versionen, Auswahl, Forecast-Pipeline · Größe L
+- **Ziel:** vollständiger Ablauf „Forecast/Refit“ nach Q5, Q19 und Q20k als eigener Einstiegspunkt (ohne Tuning, Aufbewahrung und Wartung).
+- **F-IDs:** F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 · **Abh.:** 08, 10
+- **Ersetzte Altteile:** `ForecastModeling.model_building`, `model_backtesting`, Skriptteil `__main__` (fachlich; Dateien bleiben bis AP 16); `OneStepLSTM.evaluate`, `_new_data_check`, `_refit_model`; `misc/utils.get_best_modelid`; `FileAdapter.save_model`/`load_model`; Parameter `use_model_training`; Ordner `models/` (Altmodelle, manuell gelöscht, M6).
+- **Dateien:** `sql/schema/` (`model_versions`, `forecasts`, Index), `sql/dashboard/` (`v_active_model`, `v_latest_future_forecast`, `v_forecast_backtest`), `db/repositories/model_versions.py`, `db/repositories/forecasts.py`, `pipeline/forecast/refit.py`, `run_forecast_pipeline.py`, `core/models.py` (Holdout-Bewertung, Artefakte), `requirements.txt` (`joblib`).
+- **Entscheidungen:** M1 aktueller Datenstand = letzter Tag des Modellframes der Konfiguration, Kandidaten mit gleichem `eval_end`; M2 Vorgänger = vorherige Version gleicher Konfiguration und Art, vorhandener Full-Fit wiederverwendet, fehlende `future`-Prognose aus Artefakten nachgeholt; M3 Artefakte `models/<TICKER>/<UTC-Stempel>_c<config_id>/`, Versionszeile, Holdout-Prognose und Artefakte gemeinsam (Ordner bei Fehler entfernt); M4 neuester Datenlauf muss `success` sein; M5 Gleichstand → kleinste `version_id`, höchstens eine aktive Version je Asset (immer Full-Fit); M6 `models/` löscht der Nutzer vor dem ersten Lauf; M7 Deaktivierung (F-09.09) immer für alle Assets.
+- **Optimierungen:** Auswahl per SQL statt Laden aller Pickles (Q7c); kein Neutraining ohne Bedarf; idempotente Prognosen (`ON CONFLICT DO NOTHING`).
+- **Tests:** U „perfekter“ Prognostiker → RMSE ≈ 0 (A-15, float32-Toleranz); U Bedarfsprüfung (Q19i); U/I Auswahl per SQL gegen synthetische Metadaten, nur gleicher Horizont, Gleichstand; I Refit erzeugt neue Zeile, Vorgänger unverändert (A-12); I Full-Fit: `data_end` = letzter Datentag, Kennzahlen übernommen (A-13); I zweiter Lauf schreibt nichts (Q20k); I `forecast_flag` entfernt → deaktiviert (F-09.09); I Backtest-View mit Feiertag (A-18); I ohne erfolgreichen Datenlauf → Abbruch; I Speichern/Laden, Nachholen der Prognose (M2); I Fehler → keine Zeile, kein Ordner (M3).
+- **Abnahme:** `run_forecast_pipeline.py` erzeugt für die Prognose-Ticker Versionen, Holdout-Kennzahlen und `future`-Prognosen; zweiter Lauf schreibt nichts; Ordner `models/` vorher vom Nutzer gelöscht (Q6e, M6).
+- **Risiken:** Laufzeit des Trainings mit Standardparametern (75 Epochen, 4 Schichten); Nichtdeterminismus (Q19g).
+
+### AP 11b – Tuning, Aufbewahrung, Wartung · Größe M
+- **Ziel:** Hyperparameter-Tuning als eigene Konfigurationsherkunft, Aufbewahrung der Artefakte, Wartungsbefehle.
+- **F-IDs:** F-01.06, F-07.07, F-08.04, F-09.08 (+ `run_maintenance.py deactivate-tuned`, `run_forecast_pipeline.py --tune`) · **Abh.:** 11a
+- **Ersetzte Altteile:** `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp` (Import `keras_tuner`); `misc/utils.create_in_pred_fig`/`plot_to_image` (angepasst); Parameter `use_hp_tuning`.
+- **Dateien:** `pipeline/forecast/tuning.py`, `pipeline/forecast/retention.py`, `run_forecast_pipeline.py` (`--tune`), `run_maintenance.py` (`remove-asset`, `deactivate-tuned`).
+- **Tests:** I Aufbewahrung: Dateien der letzten N Versionen plus aktive, `artifacts_removed` gesetzt; I `remove-asset` mit Rückfrage; I (slow) Tuning mit Mini-Suchraum erzeugt `origin = 'tuned'`, höchstens eine aktive je Asset.
+- **Abnahme:** Tuning-Lauf für ein Asset; Aufbewahrung räumt alte Artefakte; `remove-asset` entfernt ein Asset vollständig.
+- **Risiken:** Laufzeit des Tunings (Marker `slow`, Mini-Suchraum in Tests).
 
 ### AP 12 – Dashboard-Grundgerüst · Größe M
 - **Ziel:** Struktur, Auswahl, Regler, Styling und Cache für alle Sektionen.

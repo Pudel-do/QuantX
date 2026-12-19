@@ -56,3 +56,11 @@ class PipelineRunRepository:
         with get_engine().connect() as conn:
             value = conn.execute(text(sql), params).scalar_one()
         return None if value is None else int(value)
+
+    def latest_run(self, pipeline: str) -> tuple[int, str] | None:
+        """Neuester Lauf einer Pipeline als (`run_id`, `status`), sonst None (M4)."""
+        with get_engine().connect() as conn:
+            row = conn.execute(text(
+                "SELECT run_id, status FROM pipeline_runs WHERE pipeline = :p "
+                "ORDER BY run_id DESC LIMIT 1"), {"p": pipeline}).fetchone()
+        return None if row is None else (int(row[0]), row[1])

@@ -190,3 +190,52 @@ def test_model_configs_matches_target_schema(test_db):
     with pytest.raises(sqlalchemy.exc.IntegrityError):
         with test_db.begin() as conn:
             conn.execute(text(row.replace("'abc'", "'def'")), {"origin": "manual"})  # CHECK origin
+
+
+def test_model_versions_and_forecasts_match_target_schema(test_db):
+    """AP 11a (MIGRATION_PLAN Kap. 2, Q5, Q7, Q19a, Q19f, Q20k, M3): Historientabellen,
+    Prognose-PK (version_id, as_of_date, target_date), kind geprüft, Dashboard-Views angelegt."""
+    import sqlalchemy
+    from sqlalchemy import inspect
+
+    insp = inspect(test_db)
+    assert [c["name"] for c in insp.get_columns("model_versions")] == [
+        "version_id", "config_id", "parent_version_id", "evaluated_version_id", "is_full_fit",
+        "data_start", "data_end", "prediction_days", "trained_at", "best_epoch", "rmse", "mae", "mape",
+        "eval_start", "eval_end", "eval_n_obs", "artifact_dir", "training_log_path",
+        "evaluation_log_path", "artifacts_removed", "is_active", "activated_at"]
+    assert [c["name"] for c in insp.get_columns("forecasts")] == [
+        "version_id", "asset_id", "kind", "as_of_date", "target_date", "horizon_step",
+        "predicted_value", "created_at"]
+    assert insp.get_pk_constraint("forecasts")["constrained_columns"] == [
+        "version_id", "as_of_date", "target_date"]
+    assert "idx_forecasts_asset_kind_target" in {i["name"] for i in insp.get_indexes("forecasts")}
+    assert list(init_tables.HISTORY_TABLES[:3]) == ["forecasts", "model_versions", "model_configs"]
+    assert {"v_active_model", "v_latest_future_forecast", "v_forecast_backtest"} <= set(list_views())
+    with test_db.begin() as conn:
+        conn.execute(text("INSERT INTO assets (asset_id, ticker) VALUES (1, 'MSFT')"))
+    with pytest.raises(sqlalchemy.exc.IntegrityError):
+        with test_db.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO forecasts VALUES (1, 1, 'other', '2024-01-01', '2024-01-02', 1, 1.0, 'x')"))
+
+
+def test_reset_all_with_forecast_history_and_views(test_db):
+    """Neuaufbau „all“ löscht Prognosen vor Versionen und Konfigurationen; Views werden neu angelegt."""
+    with test_db.begin() as conn:
+        conn.execute(text("INSERT INTO assets (asset_id, ticker) VALUES (1, 'MSFT')"))
+        conn.execute(text(
+            "INSERT INTO model_configs (config_id, asset_id, name, origin, fingerprint, definition, "
+            "model_type, target_column, features, sequence_length, scaler, data_start, seed, is_active, "
+            "created_at) VALUES (1, 1, 'd', 'parameter', 'f', '{}', 'OneStepLSTM', 'adj_close', '[]', 5, "
+            "'StandardScaler', '2020-01-01', 42, true, 'x')"))
+        conn.execute(text(
+            "INSERT INTO model_versions (version_id, config_id, is_full_fit, data_start, data_end, "
+            "prediction_days, trained_at) VALUES (1, 1, true, '2024-01-01', '2024-06-28', 10, 'x')"))
+        conn.execute(text(
+            "INSERT INTO forecasts VALUES (1, 1, 'future', '2024-06-28', '2024-07-01', 1, 1.0, 'x')"))
+    dropped = init_tables.reset_schema("all")
+    assert dropped.index("forecasts") < dropped.index("model_versions") < dropped.index("model_configs")
+    for table in ("forecasts", "model_versions", "model_configs", "assets"):
+        assert _count(test_db, table) == 0
+    assert "v_active_model" in list_views()

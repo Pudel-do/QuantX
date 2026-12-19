@@ -248,3 +248,23 @@ def test_recursive_forecast_equals_main_loop():
     col0, old = legacy._predict(model.model, scaled, 15, seq_length=5, n_features=3)
     np.testing.assert_allclose(new, old, atol=1e-6)
     np.testing.assert_allclose(new[:, 0], col0, atol=1e-6)
+
+
+@pytest.mark.slow
+def test_save_and_load_give_identical_forecast(tmp_path):
+    """M2/M3: gespeicherte Artefakte (model.keras, scalers.joblib) liefern dieselbe Prognose."""
+    df = data()
+    model = OneStepLSTM(config(), PRED_DAYS)
+    model.fit(df, mode="full", epochs=2)
+    model.save(tmp_path / "m")
+    assert (tmp_path / "m" / "model.keras").is_file() and (tmp_path / "m" / "scalers.joblib").is_file()
+    loaded = OneStepLSTM.load(config(), PRED_DAYS, tmp_path / "m")
+    pd.testing.assert_frame_equal(loaded.predict(df, PRED_DAYS), model.predict(df, PRED_DAYS), rtol=1e-6)
+    other = config(features=["atr", "rsi"])
+    with pytest.raises(ValueError, match="Spalten"):
+        OneStepLSTM.load(other, PRED_DAYS, tmp_path / "m")
+
+
+def test_save_requires_trained_model(tmp_path):
+    with pytest.raises(RuntimeError):
+        OneStepLSTM(config(), PRED_DAYS).save(tmp_path)

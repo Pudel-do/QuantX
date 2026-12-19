@@ -99,8 +99,9 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ✅ | `pytest` 235 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Checkliste Punkt 4/6 korrigiert, s. Protokoll) |
 | 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ✅ | `pytest` 269 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `8962965`) |
 | 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ✅ | `pytest` 294 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d877b94`) |
-| 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | 🧪 | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); Abnahme durch den Nutzer offen |
-| 11 | Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung | F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Tuning/Refit in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (nur nach Freigabe) | ⏳ | – |
+| 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ✅ | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d34b77d`) |
+| 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | 🧪 | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); Abnahme durch den Nutzer offen |
+| 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image`, Parameter `use_hp_tuning` | ⏳ | – |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ⏳ | – |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
@@ -709,7 +710,7 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
 
 **Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `d877b94`.
 
-### AP 10 – ML-Kern und Modellkonfigurationen · 🧪 umgesetzt 2026-12-19, Abnahme offen
+### AP 10 – ML-Kern und Modellkonfigurationen · ✅ abgenommen 2026-12-19
 
 **Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
 1. L1: Der Altcode aus `core/models.py` (`OneStepLSTM` alt, `MultiStepLSTM`, `ArimaModel`, `DummyModel`, Tuning) und aus `core/base_model.py` liegt unverändert in `core/legacy_models.py` und `core/legacy_base_model.py`. Einzige Änderung ist die Importzeile von `BaseModel`. Die Altskripte `ForecastModeling.py` und `core/file_adapter.py` importieren von dort. Gelöscht wird in AP 16, das alte Tuning dient AP 11 als Vorlage. `core/base_model.py` und `core/models.py` enthalten nur den neuen Code und importieren weder `kerastuner` noch `pmdarima` noch `misc.utils`.
@@ -790,4 +791,75 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
    → Ausgabe: Zeilenzahl (≥ 267), verworfene Zeilen (etwa 15–30, Vorlauf), `best_epoch` ≤ `epochs_run` ≤ 75, dann fünf Prognosezeilen mit `horizon_step` 1–5, Werktagen ab dem nächsten Werktag und Werten in der Größenordnung des aktuellen MSFT-Kurses in EUR.
 5. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 09.
 
-**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 11 vorbereiten (Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung; Größe L).
+**Abnahme (Nutzer, 2026-12-19):** abgenommen, Commit `d34b77d`.
+
+### AP 11a – Bewertung, Versionen, Auswahl, Forecast-Pipeline · 🧪 umgesetzt 2026-12-19, Abnahme offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
+1. M0: AP 11 ist geteilt in **11a** (F-07.09, F-07.10 ohne `--tune`, F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10) und **11b** (F-01.06, F-07.07, F-08.04, F-09.08, `deactivate-tuned`, `--tune`). MIGRATION_PLAN Kap. 4 und Kap. 5 sind angepasst.
+2. M1: „Aktueller Datenstand“ ist der letzte Tag des Modellframes der jeweiligen Konfiguration (nach `data_start` und dem Verwerfen von NaN-Zeilen). Kandidaten müssen diesen Datenstand haben und dasselbe `eval_end`. Weicht `eval_start` ab (andere `sequence_length`), wird gewarnt und trotzdem verglichen.
+3. M2: `parent_version_id` ist die vorherige Version derselben Konfiguration und derselben Art (Bewertung bzw. Full-Fit). Ein vorhandener Full-Fit der gewählten Bewertungsversion wird wiederverwendet. Fehlt dessen `future`-Prognose (z. B. nach Abbruch), werden die Artefakte geladen und nur die Prognose geschrieben.
+4. M3: Artefakte unter `models/<TICKER>/<UTC-Stempel>_c<config_id>/` (`model.keras`, `scalers.joblib`, `logs/training`); Pfade in der DB relativ zum Projekt. `joblib==1.4.2` steht als direkte Abhängigkeit in `requirements.txt`. Versionszeile, Holdout-Prognose und Artefakte entstehen in einer Transaktion; bei einem Fehler wird der Ordner entfernt.
+5. M4: Der neueste Lauf der Datenpipeline muss `success` sein. Sonst wird der Forecast-Lauf als `failed` protokolliert und das Programm endet mit Exit-Code 1.
+6. M5: Bei RMSE-Gleichstand gewinnt die kleinste `version_id`. Je Asset ist höchstens eine Version aktiv, und das ist immer ein Full-Fit.
+7. M6: Der Ordner `models/` (Altmodelle, etwa 362 MB) wird vom Nutzer vor dem ersten Forecast-Lauf manuell gelöscht (F-09.10, Q6e). Der Code löscht nichts.
+8. M7: Die Deaktivierung bei entferntem `forecast_flag` (F-09.09) gilt bei jedem Lauf für alle Assets, auch mit `--ticker`.
+
+**Ablauf je Asset** (`pipeline/forecast/refit.py`): Konfigurationen abgleichen → je aktiver Konfiguration Modellframe lesen, Mindesthistorie prüfen (sonst Warnung, Konfiguration übersprungen) → Bedarfsprüfung (`initial training`, `forced refit`, `new data`, `horizon changed`) → bei Bedarf Bewertungsversion mit Holdout-Prognose und -Kennzahlen → Auswahl per SQL (M1, M5) → Full-Fit mit `best_epoch` Epochen auf allen Daten (oder Wiederverwendung) → Aktivierung → `future`-Prognose ab `data_end`, falls noch nicht vorhanden. Fehler je Asset werden protokolliert, der Lauf läuft weiter (Q17e).
+
+**Geänderte und neue Dateien:**
+- neu `sql/schema/12_model_versions.sql`, `13_forecasts.sql` (PK `version_id, as_of_date, target_date`, CHECK `kind`), `14_forecasts_index.sql` (`idx_forecasts_asset_kind_target`).
+- neu `sql/dashboard/01_v_active_model.sql`, `02_v_latest_future_forecast.sql` (neueste `future`-Prognose je Asset mit Ist-Kurs am `as_of_date`), `03_v_forecast_backtest.sql` (Schritt n ↔ n-ter Handelstag nach `as_of_date`, A-18).
+- `db/init_tables.py`: `forecasts`, `model_versions` vor `model_configs` in `HISTORY_TABLES` (FK-Reihenfolge beim Neuaufbau).
+- neu `db/repositories/model_versions.py`: `insert`, `get`, `latest`, `full_fit_of`, `candidates` (SQL: neueste Bewertungsversion je aktiver Konfiguration, gleicher Horizont, sortiert `eval_end` ↓, RMSE ↑, `version_id` ↑), `active`, `activate`, `deactivate_without_forecast_flag`.
+- neu `db/repositories/forecasts.py`: `forecast_rows`, `ForecastRepository.insert` (`ON CONFLICT DO NOTHING`, Q20k), `exists`.
+- `db/repositories/pipeline_runs.py`: + `latest_run(pipeline)`. `db/repositories/assets.py`: + `get_forecast_ticker_ids()`.
+- `core/models.py`: + `evaluate_holdout` (Kontext = erste `sequence_length` Zeilen des Holdouts, Ziel = die letzten `prediction_days` Handelstage, A-15), `save`, `load`.
+- neu `pipeline/forecast/__init__.py`, `pipeline/forecast/refit.py`.
+- neu `run_forecast_pipeline.py`: Optionen `--ticker T1 T2 …`, `--force-refit`; Lauf in `pipeline_runs` mit `pipeline = 'forecast'`.
+- `requirements.txt`: + `joblib==1.4.2`.
+- Tests: neu `tests/unit/test_forecast_refit.py`, `tests/integration/test_forecast_pipeline.py`; ergänzt `tests/unit/test_models.py` (Speichern/Laden), `tests/integration/test_schema.py` (Zielschema, Views, Neuaufbau).
+- Doku: MIGRATION_PLAN Kap. 4 und 5 (Teilung M0), FUNCTION_MATRIX Spalte „AP“ (17 Zeilen: 13 × AP 11a, 4 × AP 11b), dieser Status.
+
+**Optimierungen:** Auswahl per SQL über die Metadaten statt Laden aller Modelle (Q7c); kein Training ohne Bedarf; Prognosen idempotent, ein zweiter Lauf schreibt nichts.
+
+**Ersetzte Altteile (funktional, gelöscht in AP 16):** `ForecastModeling.model_building`, `model_backtesting`, Skriptteil `__main__`; `OneStepLSTM.evaluate`, `_new_data_check`, `_refit_model` (alt, in `core/legacy_models.py`); `misc/utils.get_best_modelid`; `FileAdapter.save_model`/`load_model`; Parameter `use_model_training`; Ordner `models/` (M6). Behoben: A-15 (Holdout-Kontext war in `main` um `sequence_length` Tage versetzt), A-13 (Full-Fit auf allen Daten bis zum letzten Datentag), A-18 (Backtest über Handelstage).
+
+**Tests (2026-12-19):** `pytest` → 372 bestanden (30 neu), inkl. `slow` und `regression`.
+- U (ohne Training): „perfekter“ Prognostiker auf einer Rampe → RMSE ≈ 0 (Toleranz 1e-3 wegen float32-Rekursion; ein Versatz wie in `main` ergäbe RMSE 10) und Gegenprobe mit dem alten Kontext; Bedarfsprüfung (alle vier Gründe und „kein Bedarf“); Auswahl mit veraltetem Datenstand; Kandidaten-SQL gegen synthetische Metadaten (ersetzte Version, inaktive Konfiguration, anderer Horizont, Full-Fit kein Kandidat); Gleichstand → kleinste `version_id`; Aktivierung hält genau eine aktive Version; Deaktivierung ohne `forecast_flag`; idempotentes Einfügen ohne Überschreiben; Backtest-View mit Feiertag 2024-07-04; Views `v_latest_future_forecast`, `v_active_model`.
+- I `slow` (Forecast-Pipeline auf Test-DB, Artefakte unter `tmp_path`): erster Lauf (Versionen, Kennzahlen übernommen, `data_end` = letzter Datentag, Artefakte, Holdout- und `future`-Prognosen, eine aktive Version je Asset); zweiter Lauf schreibt nichts; neue Daten → neue Versionen mit Vorgänger, alte unverändert, Prognosehistorie bleibt; geänderter Horizont → Refit; `--force-refit`; fehlende `future`-Prognose aus Artefakten nachgeholt (gleiche Werte, kein Training); Auswahl unter drei Konfigurationen = minimaler RMSE, nur ein Full-Fit; `--ticker` (inkl. Warnung bei Ticker ohne Flag); `forecast_flag` entfernt → deaktiviert, auch mit `--ticker` (M7); zu kurze Historie → übersprungen; Datenlauf fehlt, `failed` oder `running` → Abbruch, Forecast-Lauf `failed`, `main` liefert 1; Fehler nach dem Training → keine Zeile, kein Artefaktordner (M3).
+- U/I: Speichern/Laden liefert dieselbe Prognose, falsche Spaltenfolge abgelehnt; Zielschema `model_versions`/`forecasts`/Views; Neuaufbau `all` löscht `forecasts` vor `model_versions` vor `model_configs`.
+- Testparameter: 1 LSTM-Schicht mit 4 Neuronen, `sequence_length` 5, `prediction_days` 10, 2 Epochen, Seed 42, 80 synthetische Handelstage.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 372 bestanden (Laufzeit etwa 2 Minuten).
+2. `.venv/Scripts/pip.exe install -r requirements.txt` (joblib ist normalerweise schon über scikit-learn installiert; der Befehl stellt die feste Version sicher).
+3. **M6:** Ordner `models/` im Projekt manuell löschen (Altmodelle, etwa 362 MB, F-09.10, Q6e). Kein `reset-schema` nötig.
+4. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success` (legt die neuen Tabellen und Views an).
+5. `.venv/Scripts/python.exe run_forecast_pipeline.py` → Lauf `success`. Je Prognose-Ticker erscheinen im Log „training evaluation version (initial training)“, „full fit of version …“, „active version …“ und „N future forecast rows“. Mit den Standardparametern (4 Schichten, bis 75 Epochen) dauert das je Asset einige Minuten.
+6. Prüfabfragen (schreibgeschützt):
+   ```sql
+   SELECT a.ticker, v.version_id, v.is_full_fit, v.evaluated_version_id, v.parent_version_id,
+          v.data_end, v.prediction_days, v.best_epoch, ROUND(v.rmse, 3) AS rmse, v.eval_start,
+          v.eval_end, v.eval_n_obs, v.is_active, v.artifact_dir
+   FROM model_versions v JOIN model_configs c USING (config_id) JOIN assets a USING (asset_id)
+   ORDER BY a.ticker, v.version_id;
+   ```
+   → je Prognose-Ticker eine Bewertungsversion und ein Full-Fit; gleiches `data_end` (letzter Kurstag), Kennzahlen gleich, `eval_n_obs` = `prediction_days`, nur der Full-Fit aktiv, `artifact_dir` unter `models/<TICKER>/` (Ordner existiert).
+   ```sql
+   SELECT a.ticker, f.kind, f.as_of_date, COUNT(*) AS n, MIN(f.target_date), MAX(f.target_date)
+   FROM forecasts f JOIN assets a USING (asset_id) GROUP BY a.ticker, f.kind, f.as_of_date;
+   ```
+   → je Ticker `holdout` und `future` mit je `prediction_days` Zeilen; `future` mit `as_of_date` = `data_end`, Zieltage ab dem nächsten Werktag.
+   ```sql
+   SELECT * FROM v_active_model;
+   SELECT asset_id, horizon_step, target_date, ROUND(predicted_value, 2), as_of_adj_close
+   FROM v_latest_future_forecast WHERE horizon_step <= 5;
+   SELECT COUNT(*) FROM v_forecast_backtest;
+   ```
+   → eine Zeile je Prognose-Ticker; Prognosewerte in der Größenordnung von `as_of_adj_close`; Backtest zunächst 0 Zeilen (noch keine Ist-Kurse nach `data_end`).
+7. Zweiter Lauf `.venv/Scripts/python.exe run_forecast_pipeline.py` → kein Training, Log „… already exists, nothing written“; die Zeilenzahlen aus Punkt 6 bleiben gleich.
+8. Optional: `.venv/Scripts/python.exe run_forecast_pipeline.py --ticker MSFT --force-refit` → je eine neue Bewertungsversion und ein neuer Full-Fit mit `parent_version_id`; die alten Zeilen bleiben, aktiv ist nur der neue Full-Fit.
+9. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 10 (Prognosen im Dashboard folgen in AP 14/15).
+
+**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 11b vorbereiten (Tuning, Aufbewahrung, Wartung; Größe M).
