@@ -97,7 +97,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 05 | Fundamentaldaten roh | F-14.01, F-14.02 | `GetAndProcessData.get_fundamentals`, `drop_duplicate_fundamental_cols` | ✅ | `pytest` 180 grün (2026-12-13, inkl. Q20o; erneut 2026-12-19); vom Nutzer abgenommen 2026-12-19 (Commit `7dbec67`) |
 | 06 | FX-Kurse und Fundamentaldaten in EUR | F-02.02, F-03.02, F-14.03 | `FinanceAdapter._fundamental_converter` | ✅ | `pytest` 210 grün (2026-12-19, auch mit `slow`); vom Nutzer abgenommen 2026-12-19 (Commit `ae8a17f`) |
 | 07 | Vorverarbeitung, Indikatoren, Renditen | F-04.01–F-04.03, F-05.01–F-05.03, F-06.01, F-06.02 | `FinanceAdapter._quote_converter`, `ForecastModeling.feature_engineering`, `misc/utils.calculate_returns`, `process_prices.clean_data` | ✅ | `pytest` 235 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Checkliste Punkt 4/6 korrigiert, s. Protokoll) |
-| 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | ⏳ | – |
+| 08 | Kennzahlenmodul | F-06.03–F-06.07, F-08.03 | `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola`, `cumulate_returns` | 🧪 | `pytest` 269 grün (2026-12-19, inkl. R gegen `main`); Abnahme durch den Nutzer offen |
 | 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ⏳ | – |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ⏳ | – |
 | 11 | Bewertung, Versionen, Auswahl, Forecast-Pipeline, Wartung | F-01.06, F-07.07, F-07.09, F-07.10, F-08.01, F-08.02, F-08.04, F-08.05, F-09.02–F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Tuning/Refit in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (nur nach Freigabe) | ⏳ | – |
@@ -547,4 +547,63 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 
 **Abnahme (Nutzer, 2026-12-19):** Punkte 1–8 geprüft. Befund zu Punkt 4/6: Warnung „asset_id 3: 1 rows without adj_close in EUR dropped“, `raw_prices` für asset_id 3 eine Zeile mehr als `price_features`/`return_features`. Mit einer Anti-Join-Prüfabfrage (`raw_prices` ohne Zeile in `price_features`) bestätigt: Yahoo hat eine Zeile mit `adj_close` = NULL geliefert (Fall A). Das entspricht Q18b: `raw_prices` speichert unverändert, `process_prices` verwirft die Zeile und protokolliert sie. Keine Codeänderung; Checkliste Punkt 4 und 6 korrigiert. AP 07 abgenommen.
 
-**Nächster Schritt:** Commit durch den Nutzer. Anschließend AP 08 vorbereiten (Kennzahlenmodul).
+**Nächster Schritt:** erledigt – Commit `ba74428` durch den Nutzer; AP 08 siehe unten.
+
+### AP 08 – Kennzahlenmodul · 🧪 umgesetzt 2026-12-19, Abnahme offen
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung):**
+1. I1: Ohne gültige Beobachtung ist jede Kennzahl NaN. Bei Vola 0 oder NaN ist die Sharpe Ratio NaN. Abweichung im Randfall: `main` lieferte für eine leere Reihe die Gesamtrendite 0. Sonst werden NaN je Spalte übergangen, mit demselben Ergebnis wie das bisherige `dropna()`.
+2. I2: Sharpe = (ann. Rendite − `risk_free_rate`) / ann. Vola. `risk_free_rate` ist ein Jahreszins und wird vom Aufrufer übergeben (`settings.portfolio.risk_free_rate`). Beim Standardwert 0,0 ist das Ergebnis gleich wie in `main`.
+3. I3: `forecast_errors` liefert RMSE, MAE, MAPE und `n_obs` (für `eval_n_obs`, Q7c). MAPE ist ein Anteil, der Nenner wie in sklearn `max(|Ist|, eps)`. Paare mit NaN fallen weg. Bei einem DataFrame gibt es eine Zeile je Prognosespalte. sklearn dient nur im Test als Referenz. Rundungen gibt es nur in der Anzeige (`round(rmse, 3)` in `core/models.py` entfällt in AP 11).
+4. I4: Die Aufrufer werden in AP 08 nicht umgestellt: `dashboard_adapter` folgt in AP 13, `portfolio_generator` in AP 14, `models.py` in AP 11. **Folge:** Das Dashboard zeigt die Vola bis AP 13 noch mit der falschen Formel aus `main`.
+
+**Hinweis für AP 14 (noch nicht entschieden):** Q2 verlangt eine Vola-Funktion für Tabellen, Sharpe und Optimierer, F-10.03 nennt „Vola über Kovarianz“. Beides lässt sich vereinbaren: Der Optimierer ruft `annualized_vola(R · w)` auf. Ohne NaN ist das mathematisch gleich √(wᵀΣw · 252), und der Faktor T/n entfällt (A-19).
+
+**Geänderte und neue Dateien:**
+- `core/metrics.py`:
+  - neue Konstante `TRADING_DAYS = 252`
+  - neue Funktionen `total_return`, `annualized_return`, `annualized_vola`, `sharpe_ratio`, `cumulate_returns(start=1000.0)`, `correlation` (paarweise, kein ffill) und `forecast_errors`
+  - `log_returns` bleibt unverändert
+  - Alle Funktionen arbeiten auf einer Series oder spaltenweise auf einem DataFrame.
+- Tests:
+  - neu `tests/unit/test_metrics.py` und `tests/regression/test_metrics_reference.py`
+  - neu `tests/regression/legacy/` mit `__init__.py` und `utils_metrics.py`: eingefrorene Kopien aus `main` @ `d9fe228`, `misc/utils.py:55-73, 168-201` (Kap. 6.3)
+- Doku: dieser Status.
+
+**Optimierungen (Regel 8):**
+- Ein Aufruf für alle Assets statt einer Schleife je Asset.
+- Die Kumulierung ist ein einziges `start · exp(cumsum)` statt einer Schleife je Spalte mit verschluckten Fehlern.
+- Nachweis: Die DataFrame-Aufrufe ergeben dieselben Werte wie die Einzelberechnung je Spalte mit `dropna()` (U) und wie die Altfunktionen (R), jeweils mit `atol = 1e-12`.
+
+**Ersetzte Altteile:** `misc/utils.calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola` und `cumulate_returns` sind funktional ersetzt. Bis AP 13/14 nutzen `core/dashboard_adapter.py` und `core/portfolio_generator.py` sie noch (I4). Gelöscht werden sie in AP 16.
+
+**Tests (2026-12-19):** `pytest` → 269 bestanden (34 neu), inkl. `regression`.
+- U Handbeispiele:
+  - Gesamt- und ann. Rendite
+  - Vola = std · √252 mit Gegenbeispiel zur Altformel (A-01)
+  - Sharpe mit rf 0 und rf 0,02; NaN bei Vola 0 oder bei nur einer Beobachtung
+  - Kumulierung mit Start 1000 und 1; eine Lücke bleibt NaN, die Summe läuft weiter
+- U I1: Eine leere Reihe oder eine Reihe nur aus NaN ergibt NaN, auch als Spalte eines DataFrames.
+- U Nachweis Regel 8: DataFrame-Aufruf gleich der Einzelberechnung je Spalte.
+- U Korrelation:
+  - paarweise gleich `corrcoef` nach `dropna` des Paares, Diagonale 1
+  - kein ffill
+- U Fehlermaße:
+  - Handbeispiel, gleich sklearn (1e-12)
+  - NaN-Paare fallen weg
+  - spaltenweise mit Prognosespalten als Index
+  - ohne gültiges Paar NaN und `n_obs` = 0
+  - Formfehler ergibt `ValueError`
+- R (Test-Ticker, `data/raw/stock_returns.csv`):
+  - Gesamt- und ann. Rendite je Asset sowie im DataFrame-Aufruf gleich der Altformel
+  - Kumulierung gleich `cumulate_returns` aus `main`
+  - Korrelation gleich `returns.corr()` aus `main`
+  - Vola gleich der korrigierten Formel und messbar verschieden von der Altformel
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 269 bestanden.
+2. Keine Kennzahlenformel im neuen Code außerhalb von `core/metrics.py`:
+   `git grep -nE "sqrt\(|\* ?252|\.corr\(|percentage_error|mean_squared" -- pipeline core/indicators.py core/fx.py db` → kein Treffer.
+3. Kein Neuaufbau der DB und kein Pipeline-Lauf nötig: Schema und gespeicherte Daten ändern sich nicht. Optional läuft `.venv/Scripts/python.exe run_pipeline.py` wie nach AP 07 mit `success`.
+
+**Nächster Schritt:** Abnahme durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 09 vorbereiten (MA-Strategie, füllt `price_features.sma_opt_short/long`).
