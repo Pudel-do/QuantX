@@ -147,6 +147,8 @@ SQLite-Syntax, portabel geschrieben nach Q12 (Upsert über `ON CONFLICT`, `true`
 | `v_active_model` | aktive Version je Asset mit Konfiguration (`name`, `origin`), Kennzahlen, `prediction_days`, `evaluated_version_id` | Backtesting | 11 |
 | `v_latest_future_forecast` | neueste `future`-Prognose je Asset mit Ist-Kurs am `as_of_date` (`adj_close` und `close`, Wahl nach `quote_id` im Adapter) | zukünftige Portfoliorendite (Q20c) | 11 |
 | `v_forecast_backtest` | `future`-Prognosen ⋈ h-ter Handelstag nach `as_of_date` (`ROW_NUMBER()`), Ist-Kurse | Backtesting (F-08.05) | 11 |
+| `v_model_evaluations` | alle Bewertungsversionen je Asset mit Ticker, Konfiguration (`name`, `origin`, `definition`, Aktiv-Kennzeichen), Holdout-Kennzahlen, `is_selected` (liegt dem aktiven Full-Fit zugrunde) | Backtesting: Modellauswahl (F-08.04) | 11b |
+| `v_holdout_evaluation` | Holdout-Prognose ⋈ Ist-Kurs der Zielspalte der Konfiguration je Version und Handelstag | Backtesting: Grafik Ist gegen Prognose (F-08.04) | 11b |
 
 - **E-05 `model_configs.definition`:** vollständige normalisierte Definition als JSON (Grundlage des Fingerabdrucks). Die von Q1/Q5 geforderten Metadaten (Zielspalte, Features und Reihenfolge, Scaler, Sequenzlänge) und `seed`/`data_start` zusätzlich als eigene Spalten, damit sie per SQL abfragbar sind. Übrige Hyperparameter nur im JSON.
 - **E-09 DDL je AP:** Jede Tabelle wird in dem AP angelegt bzw. geändert, das sie schreibt (Spalte „AP“). Bis zum ersten Inhalt einer Historientabelle (AP 03: `stock_infos`) erfolgt der Neuaufbau per `reset-schema` und erneutem Datenlauf ohne Datenverlust; danach nur mit Freigabe (Kap. 6, Runde 2).
@@ -205,7 +207,7 @@ Gegenüber dem vorläufigen Schnitt (0.3) sind FX und die EUR-Fundamentaldaten h
 | 09 | MA-Strategie | F-05.04–F-05.06 | 07, 08 | + MA-Strategie (Datenpipeline vollständig) | eingeschränkt |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | 07 | Datenpipeline vollständig | eingeschränkt |
 | 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | 08, 10 | + `run_forecast_pipeline.py` | eingeschränkt |
-| 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 (+ `deactivate-tuned`, `--tune`) | 11a | + `--tune`, Aufbewahrung | eingeschränkt |
+| 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 (+ `deactivate-tuned`, `--tune`) | 11a | + `--tune`, Aufbewahrung, Views der Holdout-Bewertung | eingeschränkt |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | 02, 03, 07 | – | Gerüst: Auswahl, Regler, Styling, Cache |
 | 13 | Market-Sektion | F-12.04–F-12.06 | 08, 12 | – | **Market wieder vollständig** (Ende von Regel 6) |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | 08, 11, 12 | – | + Portfolio |
@@ -342,13 +344,15 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Risiken:** Laufzeit des Trainings mit Standardparametern (75 Epochen, 4 Schichten); Nichtdeterminismus (Q19g).
 
 ### AP 11b – Tuning, Aufbewahrung, Wartung · Größe M
-- **Ziel:** Hyperparameter-Tuning als eigene Konfigurationsherkunft, Aufbewahrung der Artefakte, Wartungsbefehle.
-- **F-IDs:** F-01.06, F-07.07, F-08.04, F-09.08 (+ `run_maintenance.py deactivate-tuned`, `run_forecast_pipeline.py --tune`) · **Abh.:** 11a
-- **Ersetzte Altteile:** `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp` (Import `keras_tuner`); `misc/utils.create_in_pred_fig`/`plot_to_image` (angepasst); Parameter `use_hp_tuning`.
-- **Dateien:** `pipeline/forecast/tuning.py`, `pipeline/forecast/retention.py`, `run_forecast_pipeline.py` (`--tune`), `run_maintenance.py` (`remove-asset`, `deactivate-tuned`).
-- **Tests:** I Aufbewahrung: Dateien der letzten N Versionen plus aktive, `artifacts_removed` gesetzt; I `remove-asset` mit Rückfrage; I (slow) Tuning mit Mini-Suchraum erzeugt `origin = 'tuned'`, höchstens eine aktive je Asset.
-- **Abnahme:** Tuning-Lauf für ein Asset; Aufbewahrung räumt alte Artefakte; `remove-asset` entfernt ein Asset vollständig.
-- **Risiken:** Laufzeit des Tunings (Marker `slow`, Mini-Suchraum in Tests).
+- **Ziel:** Hyperparameter-Tuning als eigene Konfigurationsherkunft, Aufbewahrung der Artefakte, Holdout-Bewertung als Views, Wartungsbefehle.
+- **F-IDs:** F-01.06, F-07.07, F-08.04, F-09.08 (+ `run_maintenance.py deactivate-tuned`, `run_forecast_pipeline.py --tune`/`--tune-all`) · **Abh.:** 11a
+- **Ersetzte Altteile:** `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp` (Import `keras_tuner`); `misc/utils.create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag); Parameter `use_hp_tuning`.
+- **Dateien:** `pipeline/forecast/tuning.py`, `pipeline/forecast/retention.py`, `sql/dashboard/04_v_model_evaluations.sql`, `05_v_holdout_evaluation.sql`, `db/repositories/model_configs.py` (`insert_tuned`, `deactivate_tuned`), `db/repositories/model_versions.py` (Aufbewahrung), `db/repositories/assets.py` (`remove_asset`), `run_forecast_pipeline.py` (`--tune`, Schritt Aufbewahrung), `run_maintenance.py` (`remove-asset`, `deactivate-tuned`).
+- **Entscheidungen (2026-12-19):** N1 Tuning auf Grundlage `forecast.defaults`, Hyperband wie `main` (`max_epochs` = `defaults.epochs`, `factor` 3), nur Train/Val, Netz über `OneStepLSTM.build_model`, Versuchsdateien temporär; N2 `--tune` ergänzt die Auswahl von `--ticker`; N3 Aufbewahrung löscht nur `model.keras`/`scalers.joblib` (Logs bleiben, Q5c), N je Asset über alle Versionen, immer für alle Assets; N4 bei N = 3 bleiben praktisch nur die Dateien des letzten Laufs; N5 `remove-asset` bricht ab, solange der Ticker in der Konfiguration steht, löscht alle Asset-Tabellen in einer Transaktion und `models/<TICKER>/`, `fx_rates`/`pipeline_runs` bleiben; N6 `deactivate-tuned` schaltet nur die Konfiguration ab; N7 (geändert) Evaluationsgrafik als Views statt Bild, Darstellung in AP 15 (Q5c-Nachtrag); N8 (Zusatz) `--tune-all` für alle Prognose-Assets (Zusatz Q19e).
+- **Optimierungen:** Tuning und Training nutzen denselben Netzaufbau (`build_model`) statt einer Kopie; keine Bilddateien im Pipelinelauf (Q5c-Nachtrag).
+- **Tests:** U Suchraum (Aufbau und Werte über die Prüfregeln der Konfigurationen), Abbildung Kombination → Konfiguration, Auswahl der Assets (N2); I Aufbewahrung: Dateien der letzten N Versionen plus aktive, Logs bleiben, `artifacts_removed` gesetzt; I `remove-asset` mit Rückfrage, Abbruch bei Ticker in der Konfiguration, alle Tabellen mit `asset_id` erfasst; I `deactivate-tuned`; I Views der Holdout-Bewertung (Zielspalte `adj_close`/`close`, nur Bewertungsversionen, `is_selected`); I (slow) Tuning mit Mini-Suchraum erzeugt `origin = 'tuned'`, höchstens eine aktive je Asset, im selben Lauf trainiert; I (slow) RMSE aus `v_holdout_evaluation` = gespeicherter RMSE; I (slow) Aufbewahrung im Pipelinelauf.
+- **Abnahme:** Tuning-Lauf für ein Asset; Aufbewahrung räumt alte Artefakte; Views liefern je Bewertungsversion die Holdout-Daten; `remove-asset` entfernt ein Asset vollständig.
+- **Risiken:** Laufzeit des Tunings (Hyperband mit 75 Epochen etwa 70 Versuche je Asset; Marker `slow`, Mini-Suchraum in Tests).
 
 ### AP 12 – Dashboard-Grundgerüst · Größe M
 - **Ziel:** Struktur, Auswahl, Regler, Styling und Cache für alle Sektionen.
@@ -386,7 +390,8 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Ersetzte Altteile:** Technical- und Backtesting-Teil von `main:core/dashboard_adapter.py` (Funktionen nur in `main`).
 - **Dateien:** `dashboard/sections/technical.py`, `backtesting.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`.
 - **Optimierungen:** keine.
-- **Tests:** U Strategie-Daten über die gesamte Historie, nur zugeschnitten, Outperformance mit Optimierungszeitraum (Q20i); U Asset ohne Optimierungsergebnis → nur Kurs; U Fundamentaldaten leer → Hinweis; U Stock-Infos neuester Wert je Asset; I Backtesting-Daten mit synthetischen Versionen: nur aktive Version, Horizont angezeigt (A-21); M.
+- **Zusatz aus AP 11b (Q5c-Nachtrag, F-08.04):** Grafik „Holdout: Ist gegen Prognose“ in der Backtesting-Sektion über `v_model_evaluations` und `v_holdout_evaluation`; **Auswahl aller verfügbaren Modelle** (Bewertungsversionen) je Asset, mehrere Versionen gemeinsam darstellbar, mit Kennzahlen (RMSE, MAE, MAPE), Konfiguration (Name, Herkunft, Parameter) und Kennzeichnung des aktiven Modells; Vorbelegung: aktives Modell.
+- **Tests:** U Strategie-Daten über die gesamte Historie, nur zugeschnitten, Outperformance mit Optimierungszeitraum (Q20i); U Asset ohne Optimierungsergebnis → nur Kurs; U Fundamentaldaten leer → Hinweis; U Stock-Infos neuester Wert je Asset; I Backtesting-Daten mit synthetischen Versionen: nur aktive Version, Horizont angezeigt (A-21); I Holdout-Grafik: alle Bewertungsversionen auswählbar, Vorbelegung aktives Modell; M.
 - **Abnahme:** alle Sektionen vollständig.
 - **Risiken:** gering.
 

@@ -1,4 +1,4 @@
-"""Datenzugriff auf `model_versions` (F-09.02, F-09.04–F-09.07, F-09.09; Q5, Q5f, Q7c, Q19i; AP 11a).
+"""Datenzugriff auf `model_versions` (F-09.02, F-09.04–F-09.09; Q5, Q5b, Q5f, Q7c, Q19i; AP 11a, 11b).
 
 Schreibende Methoden mit Parameter `conn` laufen in der Transaktion des Aufrufers, damit Version,
 Holdout-Prognosen und Artefakte gemeinsam entstehen oder gemeinsam entfallen (M3).
@@ -137,3 +137,26 @@ class ModelVersionRepository:
                 "UPDATE model_versions SET is_active = false WHERE is_active = true AND config_id IN "
                 "(SELECT c.config_id FROM model_configs c JOIN assets a ON a.asset_id = c.asset_id "
                 "WHERE a.forecast_flag = false)")).rowcount
+
+    # --- Aufbewahrung der Modelldateien (F-09.08, Q5b; AP 11b) ------------------------------
+
+    def asset_ids_with_versions(self) -> list[int]:
+        with get_engine().connect() as conn:
+            return conn.execute(text(
+                "SELECT DISTINCT c.asset_id FROM model_versions v "
+                "JOIN model_configs c ON c.config_id = v.config_id ORDER BY c.asset_id")).scalars().all()
+
+    def of_asset(self, asset_id: int) -> list[Version]:
+        """Alle Versionen eines Assets (alle Konfigurationen und Arten), neueste zuerst."""
+        with get_engine().connect() as conn:
+            rows = conn.execute(text(
+                f"SELECT {', '.join('v.' + c for c in VERSION_COLUMNS)} FROM model_versions v "
+                "JOIN model_configs c ON c.config_id = v.config_id "
+                "WHERE c.asset_id = :a ORDER BY v.version_id DESC"), {"a": int(asset_id)}).fetchall()
+        return [_version(r) for r in rows]
+
+    def mark_artifacts_removed(self, version_id: int) -> None:
+        """Dateien der Version gelöscht; Metadaten und Pfade bleiben (Q5b)."""
+        with get_engine().begin() as conn:
+            conn.execute(text("UPDATE model_versions SET artifacts_removed = true WHERE version_id = :v"),
+                         {"v": int(version_id)})

@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-19 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-20 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -101,8 +101,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 09 | MA-Strategie | F-05.04–F-05.06 | `DataAnalysis.py` (Backtesting, Optimierung), `misc/utils.ts_train_test_split` | ✅ | `pytest` 294 grün (2026-12-19, inkl. R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d877b94`) |
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ✅ | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d34b77d`) |
 | 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | ✅ | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-19 (Commit `4b89cfd`) |
-| 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image`, Parameter `use_hp_tuning` | ⏳ | – |
-| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ⏳ | – |
+| 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
+| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | 🔄 | in Vorbereitung (2026-12-20); Entscheidungen O1–O7 offen |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
@@ -870,3 +870,99 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
 - Altlogik: Tuning in `core/legacy_models.py` (`hyperparameter_tuning`, `_build_model_hp`) bzw. `git show main:core/models.py`; Evaluationsgrafik `git show main:misc/utils.py` (`create_in_pred_fig`, `plot_to_image`).
 - Konfiguration vorhanden: `forecast.model_files_keep` (Aufbewahrung) und `forecast.tuning_search_space` in `config/settings.py`; `keras-tuner==1.4.7` steht bereits in `requirements.txt`.
 - Danach folgen AP 12–16.
+
+### AP 11b – Tuning, Aufbewahrung, Wartung · ✅ abgenommen 2026-12-20
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-19, jeweils Empfehlung; N7 geändert):**
+1. N1: Das Tuning nutzt `forecast.defaults` als Grundlage (Features, Scaler, `data_start`, `train_ratio`, `patience`, `epochs`, `seed`) und sucht `sequence_length`, `batch_size`, Schichten, Neuronen, `drop_rates`, `drop_rates_recurrent`, `dense_activation`, `optimizer` und `learning_rate`. Hyperband wie `main`: Ziel `val_loss`, `max_epochs` = `defaults.epochs`, `factor` 3, EarlyStopping mit `patience`. Je Versuch werden nur Train/Val verwendet, die Scaler nur auf Train gefittet, und das Netz wird über `OneStepLSTM.build_model` gebaut. Die Versuchsdateien liegen in einem temporären Ordner; gespeichert wird nur die beste Kombination.
+2. N2: `--tune` ergänzt die Auswahl von `--ticker` um die getunten Assets. Ohne `--ticker` laufen wie bisher alle Assets.
+3. N3: Die Aufbewahrung löscht nur `model.keras` und `scalers.joblib`; die TensorBoard-Logs bleiben (Q5c). N zählt je Asset über alle Konfigurationen und beide Versionsarten (nach `version_id`). Die Aufbewahrung läuft bei jedem Lauf für alle Assets.
+4. N4: Bei N = 3 bleiben praktisch nur die Dateien des letzten Laufs (je Lauf mindestens Bewertung und Full-Fit). Die Metadaten bleiben vollständig.
+5. N5: `remove-asset <T>` bricht ab, solange der Ticker in `universe.ticker`, `benchmark_tick` oder `forecast_ticker` steht. Vor der Rückfrage zeigt der Befehl die Zeilen je Tabelle, dann löscht er alle Asset-Tabellen in einer Transaktion und danach `models/<TICKER>/`. `fx_rates` und `pipeline_runs` bleiben. Ein Test stellt sicher, dass jede Tabelle mit `asset_id` erfasst ist.
+6. N6: `deactivate-tuned <T>` schaltet nur die Konfiguration ab. Die aktive Version bleibt bis zum nächsten Forecast-Lauf.
+8. N8 (Zusatz, Nutzer, nach der Umsetzung): `--tune-all` tuned alle Assets mit `forecast_flag`, ohne die Ticker aufzuzählen; schließt `--tune` aus. Mit `--ticker` werden alle getunten Assets der Auswahl hinzugefügt (wie N2). Festgehalten als Zusatz zu Q19e; FUNCTION_MATRIX F-07.07 und MIGRATION_PLAN AP 11b ergänzt.
+7. N7 (geändert, Rückfrage des Nutzers): Die Evaluationsgrafik wird **nicht** als PNG in TensorBoard gespeichert, sondern aus der DB abgeleitet. Dafür gibt es die Views `v_model_evaluations` (alle Bewertungsversionen je Asset) und `v_holdout_evaluation` (Holdout-Prognose ⋈ Ist-Kurs der Zielspalte). Die interaktive Darstellung mit **Auswahl aller verfügbaren Modelle** folgt in AP 15 (Vorgabe des Nutzers). Festgehalten als Nachtrag zu Q5c in PROJECT_ANALYSIS; FUNCTION_MATRIX F-08.04 → „Anpassen“, MIGRATION_PLAN Kap. 2, AP 11b und AP 15 angepasst. `model_versions.evaluation_log_path` bleibt ungenutzt (Entscheidung über die Spalte in AP 16).
+
+**Ablauf `run_forecast_pipeline.py`:** Suchraum prüfen (nur mit `--tune`/`--tune-all`, Abbruch vor dem ersten Schreibzugriff, Exit-Code 1) → Lauf beginnen, Datenlauf prüfen (M4) → **TUNING** (nur `--tune`/`--tune-all`) → **FORECAST/REFIT** (AP 11a; eine neue getunte Konfiguration wird als „initial training“ trainiert und ist Auswahlkandidat) → **RETENTION**.
+
+**Geänderte und neue Dateien:**
+- neu `pipeline/forecast/tuning.py`: `validate_search_space` (Aufbau und Werte; jeder Randwert wird über die Prüfregeln der Modellkonfigurationen geprüft), `definition_from_values`, Hypermodel (`build` über `OneStepLSTM.build_model`, `fit` mit Aufteilung und Skalierung je Versuch), `search` (Hyperband, Seed der Grundlage), `tune_asset` (Mindesthistorie für die größte Sequenzlänge, sonst Warnung), `run`. Name `tuned_<TICKER>_<UTC-Stempel>`. `keras_tuner` wird erst bei der Suche importiert.
+- neu `pipeline/forecast/retention.py`: `versions_to_clean`, `remove_artifact_files`, `run`. Ein fehlender Ordner wird mit Warnung als bereinigt markiert.
+- neu `sql/dashboard/04_v_model_evaluations.sql`, `05_v_holdout_evaluation.sql`.
+- `db/repositories/model_configs.py`: + `insert_tuned` (deaktiviert die vorherige getunte Konfiguration in derselben Transaktion), `deactivate_tuned`, `active_tuned`.
+- `db/repositories/model_versions.py`: + `asset_ids_with_versions`, `of_asset`, `mark_artifacts_removed`.
+- `db/repositories/assets.py`: + `ASSET_TABLES`, `asset_data_counts`, `remove_asset`.
+- `run_forecast_pipeline.py`: + `--tune` bzw. `--tune-all` (gegenseitig ausschließend, N8), `refit_tickers` (N2), Schritte TUNING und RETENTION.
+- `run_maintenance.py`: + `remove-asset`, `deactivate-tuned` (jeweils Rückfrage mit dem Ticker), `configured_tickers`.
+- Tests: neu `tests/unit/test_forecast_tuning.py`, `tests/integration/test_retention.py`, `test_maintenance.py`, `test_forecast_tuning.py` (slow), Hilfsmodul `tests/model_rows.py`. Angepasst: `test_forecast_pipeline.py::test_new_data_creates_new_versions_with_parent`. Die Aufbewahrung (Vorlage N = 3) setzt jetzt `artifacts_removed` der ältesten Version; die Spalte wird nicht mehr im Gleichheitsvergleich der alten Versionen geführt, sondern ausdrücklich geprüft. Der Test ist dadurch nicht abgeschwächt.
+- Doku: PROJECT_ANALYSIS (Nachtrag Q5c), FUNCTION_MATRIX (F-08.04, D-15, Kap. 4), MIGRATION_PLAN (Kap. 2 Views, Kap. 4, AP 11b, AP 15), dieser Status.
+
+**Optimierungen:** Tuning und Training nutzen denselben Netzaufbau (`build_model`) statt der eigenen Kopie aus `main`. Der Pipelinelauf erzeugt keine Bilddateien mehr (matplotlib und TensorBoard-Bilder entfallen).
+
+**Ersetzte Altteile (funktional, gelöscht in AP 16):** `hyperparameter_tuning`, `_build_model_hp` (`core/legacy_models.py`, Import `kerastuner`); `misc/utils.create_in_pred_fig`, `plot_to_image` (nur `main`); Parameter `use_hp_tuning`. Keine Abweichung im Regressionssinn: Das Tuning ist in `main` ausgeschaltet, die Abweichung beim Dropout ist durch Q19c entschieden.
+
+**Tests (2026-12-19):** `pytest` → 423 bestanden (51 neu), inkl. `slow` und `regression`.
+- U: Vorlage des Suchraums gültig; Grundlage = `defaults` plus Zielspalte; 9 Strukturfehler und 5 Wertfehler werden abgelehnt (z. B. unbekannter Optimierer, 0 Neuronen, Dropout 1.0); Kombination → gültige Definition, Grundlage unverändert; Registrierung je Schicht; `refit_tickers`; Parser `--tune`, `--tune-all` (schließen sich aus).
+- I: Aufbewahrung (letzte N plus aktive Version, Logs bleiben, Metadaten und Pfade bleiben, zweiter Lauf ohne Wirkung, N = 0 behält die aktive Version, fehlender Ordner); `remove-asset` (vollständig, anderes Asset und `fx_rates` unverändert, Ordner entfernt, Abbruch ohne Bestätigung, Abbruch bei Ticker in der Konfiguration ohne Rückfrage, unbekannter Ticker, Abdeckung aller Tabellen mit `asset_id`); `insert_tuned` (eine aktive getunte Konfiguration, Prüfung der Herkunft und Metadaten, `sync` lässt getunte Konfigurationen unberührt); `deactivate-tuned` (Abbruch, Deaktivierung, aktive Version bleibt); Views (nur Bewertungsversionen, `is_selected`, Ist nach Zielspalte `adj_close`/`close`, Handelstag mit Lücke, RMSE aus der View).
+- I `slow`: Tuning mit Mini-Suchraum erzeugt `origin = 'tuned'` mit Metadaten und wird im selben Lauf trainiert und bewertet; ein zweites Tuning deaktiviert das erste, je Asset genau eine aktive Version; Asset ohne `forecast_flag` übersprungen; `--ticker NFLX --tune MSFT` trainiert beide; ungültiger Suchraum → kein Lauf, keine Zeile, `main` liefert 1; `--tune-all` tuned alle Prognose-Assets (je Asset bewertete Modelle beider Herkünfte, Benchmark ausgenommen), auch über `main` mit `--ticker`; Aufbewahrung im Lauf (N = 1); RMSE aus `v_holdout_evaluation` = gespeicherter RMSE (rel. 1e-9) für alle Versionen.
+- Testparameter: Mini-Suchraum (Sequenzlänge 5, Batch 16, 1–2 Schichten, 4/8 Neuronen, `adam`/`rmsprop`, Lernrate 0.001–0.01 log), `max_epochs` 2, Seed 42, 80 synthetische Handelstage, `prediction_days` 10.
+
+**Korrektur aus der Abnahme (2026-12-20, Checkliste Schritt 5, Freigabe des Nutzers):** Beim Tuning von MSFT und NFLX (`max_epochs` 75) erschienen bei jedem von Hyperband fortgesetzten Versuch zwei UserWarnings. Die Tests sahen sie nicht, weil mit `max_epochs` 2 kein Versuch fortgesetzt wird.
+- `Skipping variable loading for optimizer '<opt>', because it has 2 variables whereas the saved optimizer has N variables`: **echte Wirkung.** Keras 3 legt die Optimizer-Variablen erst beim ersten Trainingsschritt an. Beim Laden des Checkpoints wurde daher der Optimizer-Zustand (Momente von Adam/Nadam, Mittel von RMSprop) verworfen; nur die Gewichte wurden geladen. Fortgesetzte Versuche liefen mit „kaltem“ Optimizer weiter (MSFT: etwa 30 von 90 Versuchen). **Behebung:** `LSTMHyperModel.build` baut den Optimizer sofort (`model.optimizer.build(model.trainable_variables)`); der Trainingspfad in `core/models.py` bleibt unverändert.
+- `Model 'sequential' had a build config, but the model cannot be built automatically …`: **harmlos.** keras_tuner ruft `build_from_config` auf dem bereits gebauten Netz auf; die gespeicherte Form (Liste aus JSON) passt formal nicht zum Tupel des `Input`, Keras fängt den Fehler ab. Die Gewichte werden danach vollständig geladen. **Behebung:** Diese eine Meldung wird in `search()` während `tuner.search` über `warnings.catch_warnings` ausgeblendet; andere Warnungen bleiben sichtbar.
+- `WARNING - … tf.reset_default_graph is deprecated …` (einmal je Prozess, aus `keras.backend.clear_session()` vor jedem Versuch): **harmlos, bekannter Hinweis**, wird bewusst nicht unterdrückt (dafür müsste der TensorFlow-Logger global stummgeschaltet werden).
+- Die bisherigen getunten Konfigurationen sind gültig, aber nicht optimal gesucht. Der Nutzer wiederholt das Tuning (Schritt 5) später selbst; die vorherige getunte Konfiguration wird dabei automatisch inaktiv.
+- Geändert: `pipeline/forecast/tuning.py` (`build`, `search`, Konstante `_BUILD_CONFIG_WARNING`); `tests/integration/test_forecast_tuning.py` + `test_resumed_trials_restore_optimizer_without_warnings` (slow; `max_epochs` 3 erzwingt fortgesetzte Versuche, geprüft über einen Spion auf `Hyperband._build_hypermodel`; keine der beiden UserWarnings; Seed 42, 120 synthetische Handelstage). Gegenprobe: ohne die Korrektur schlägt der Test mit „Skipping variable loading for optimizer 'adam' …“ fehl.
+- Tests (2026-12-20): `pytest` → 424 bestanden, inkl. `slow` und `regression`.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 424 bestanden (etwa 7 Minuten).
+2. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success` (legt die Views `v_model_evaluations` und `v_holdout_evaluation` an).
+3. `.venv/Scripts/python.exe run_forecast_pipeline.py` → Lauf `success`, im Log „SUCCESS RETENTION“ und „Retention: artifacts of N model versions removed …“.
+4. Prüfabfragen (schreibgeschützt):
+   ```sql
+   SELECT ticker, version_id, config_name, origin, data_end, ROUND(rmse, 3) AS rmse, eval_n_obs, is_selected
+   FROM v_model_evaluations ORDER BY ticker, version_id;
+   ```
+   → alle Bewertungsversionen je Prognose-Ticker; je Ticker genau eine mit `is_selected = 1`.
+   ```sql
+   SELECT version_id, COUNT(*) AS n, COUNT(actual_value) AS n_actual,
+          ROUND(SQRT(AVG((predicted_value - actual_value) * (predicted_value - actual_value))), 3) AS rmse_view
+   FROM v_holdout_evaluation GROUP BY version_id;
+   ```
+   → `n` = `n_actual` = `prediction_days`; `rmse_view` entspricht `rmse` aus der ersten Abfrage. Kleine Abweichungen sind möglich, wenn `adj_close` seit dem Training rückwirkend angepasst wurde.
+   ```sql
+   SELECT a.ticker, v.version_id, v.is_full_fit, v.is_active, v.artifacts_removed, v.artifact_dir
+   FROM model_versions v JOIN model_configs c USING (config_id) JOIN assets a USING (asset_id)
+   ORDER BY a.ticker, v.version_id;
+   ```
+   → Je Ticker haben höchstens die letzten 3 Versionen und die aktive Version `artifacts_removed = 0`. Im Ordner einer bereinigten Version fehlen `model.keras` und `scalers.joblib`, `logs/` ist noch da.
+5. Tuning für ein Asset (dauert mit den Standardwerten lange, etwa 70 Versuche, eher Stunden als Minuten): `.venv/Scripts/python.exe run_forecast_pipeline.py --tune MSFT`. Für einen kürzeren Probelauf vorübergehend in `parameter.json` den Suchraum verkleinern (z. B. `num_layers` max 2, `units` max 64). → Log „config 'tuned_MSFT_…' created, best val_loss … after N trials“, **keine** UserWarnings „Skipping variable loading for optimizer …“ oder „had a build config …“ (die einmalige TensorFlow-Zeile `tf.reset_default_graph is deprecated` ist erwartet), danach „training evaluation version (initial training)“ für die getunte Konfiguration.
+   ```sql
+   SELECT config_id, name, origin, is_active, tuned_at, tuning_data_end, tuning_best_val_loss, tuning_trials, sequence_length
+   FROM model_configs WHERE origin = 'tuned';
+   ```
+   → eine aktive Zeile mit Metadaten; in `v_model_evaluations` erscheint eine Bewertungsversion dieser Konfiguration.
+   Variante für alle Prognose-Assets: `.venv/Scripts/python.exe run_forecast_pipeline.py --tune-all` → je Prognose-Ticker eine getunte Konfiguration; in `v_model_evaluations` je Ticker Bewertungsversionen mit `origin` `parameter` und `tuned`.
+6. Optional: `.venv/Scripts/python.exe run_maintenance.py deactivate-tuned MSFT` → Rückfrage mit `MSFT` bestätigen → `is_active = 0` der getunten Konfiguration; der nächste Forecast-Lauf wählt unter den übrigen Konfigurationen.
+7. Optional `remove-asset` (nur mit einem nicht mehr benötigten Asset und nach einer Sicherungskopie von `db/data.db`): Ticker zuerst aus `parameter.json` entfernen, dann `.venv/Scripts/python.exe run_maintenance.py remove-asset <T>` → Zeilen je Tabelle prüfen, mit dem Ticker bestätigen → `SELECT COUNT(*) FROM assets WHERE ticker = '<T>'` → 0. Zur Probe ohne Löschen: `remove-asset MSFT` muss abbrechen, solange MSFT in der Konfiguration steht.
+8. `.venv/Scripts/python.exe app.py` → Das Dashboard startet wie nach AP 11a (Holdout-Grafik mit Modellauswahl folgt in AP 15).
+
+**Abnahme (Nutzer, 2026-12-20):** abgenommen. Checkliste Schritte 1–8 geprüft; die Prüfabfrage zu `model_configs`/`model_versions` bestätigt je getuntem Ticker zwei Bewertungsversionen und einen aktiven Full-Fit der Version mit dem kleineren RMSE. Das erneute Tuning nach der Korrektur vom 2026-12-20 führt der Nutzer später selbst aus. Commit durch den Nutzer.
+
+**Nächster Schritt:** Umsetzung von AP 12 (Dashboard-Grundgerüst) nach Entscheidung über O1–O7 (Abschnitt „AP 12 – Dashboard-Grundgerüst“ unten).
+
+### AP 12 – Dashboard-Grundgerüst · 🔄 in Vorbereitung (2026-12-20)
+
+Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP 12), 6; FUNCTION_MATRIX F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 und Kap. 4; PROJECT_ANALYSIS Q9/9a, Q16, Q17f–Q17i, Q20e, Q20f, 9.7; Quellcode `app.py`, `dashboard/`, `core/dashboard_adapter.py`, `db/repositories/pipeline_runs.py`; Stilarten aus `main:core/dashboard_adapter.py:67-110, 1199-1441`. Keine Umsetzung, solange die Forecast-Pipeline des Nutzers läuft.
+
+**Offene Entscheidungen (Empfehlung jeweils zuerst):**
+- O1 Anzeige Datenstand (F-12.16, Q9a; laut Steckbrief vor der Umsetzung zu entscheiden): Zeile im Kopf mit `finished_at` des letzten erfolgreichen Laufs je Pipeline (Daten, Forecast), in Ortszeit angezeigt; gelesen mit derselben Abfrage wie der Cache-Schlüssel.
+- O2 Market in AP 12: Die bestehende Market-Sektion zieht nach `dashboard/sections/market.py` und nutzt bereits Auswahl, Cache, Regler und Tabellenfabrik; Kennzahlen, Benchmark und Figuren-Umbau bleiben in AP 13.
+- O3 Gerüst der Sektionen Portfolio, Technical, Backtesting: Überschrift, Regler (Portfolio, Technical) mit Zeitraumanzeige und Hinweis auf AP 14/15.
+- O4 Cache: ein Cache im Dashboard-Adapter (`get(Schlüssel, Lader)`, je Asset), vor jedem Zugriff `PipelineRunRepository.latest_success()`; neue `run_id` leert den Cache; Sperre gegen parallele Callbacks.
+- O5 Views: `v_returns` (Renditen mit `ticker`, `benchmark_flag`, ohne Asset-Filter) und `v_latest_price` (neueste Zeile je Asset, `close`, Datum; Verbraucher AP 14). `v_asset_names` entfällt: Der Anzeigename hängt von `display_name_field` ab und wird mit Ersatzregel im Adapter aufgelöst (Q16 „an genau einer Stelle“); eine View wäre nur eine Kopie von `assets`.
+- O6 Styling: Tabellenfabrik, Stilarten (divergierend, Heatbar, Volatilität) mit S1–S7, Konfigurationsmechanismus und Registrierfunktion in AP 12; Konfigurationseintrag zunächst nur für die Market-Tabelle, die übrigen vier Einträge mit ihren Tabellen in AP 13–15 (Spaltennamen entstehen erst dort).
+- O7 `app.py`: `create_app(settings)` mit Layout als Funktion; `app.run` statt des veralteten `app.run_server` (Dash 2.17.1).
+
+**Technischer Befund für die Tests:** `time.tzset` fehlt unter Windows. Der U-Test zur Zeitzone (Q20f) läuft daher als Unterprozess mit `TZ=EST5EDT`; geprüft: In diesem Unterprozess verschiebt `datetime.fromtimestamp` den 2024-03-01 auf den 2024-02-29, die UTC-Umrechnung nicht.

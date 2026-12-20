@@ -147,10 +147,13 @@ def test_new_data_creates_new_versions_with_parent(env, settings_factory):
     rows = query(env, "SELECT * FROM model_versions ORDER BY version_id")
     assert len(rows) == 4
     def records(df):  # NULL einheitlich als None, unabhängig vom dtype
-        df = df.drop(columns=["is_active"]).reset_index(drop=True).astype(object)
+        # `artifacts_removed` setzt die Aufbewahrung (AP 11b, F-09.08), eigene Prüfung unten
+        df = df.drop(columns=["is_active", "artifacts_removed"]).reset_index(drop=True).astype(object)
         return df.where(df.notna(), None).to_dict("records")
 
     assert records(rows.iloc[:2]) == records(old)  # alte Versionen bleiben unverändert
+    # Vorlage `model_files_keep` = 3: nur die Dateien der ältesten Version sind entfernt
+    assert rows["artifacts_removed"].astype(bool).tolist() == [True, False, False, False]
     new_ev, new_full = rows.iloc[2], rows.iloc[3]
     assert new_ev["parent_version_id"] == old.iloc[0]["version_id"]
     assert new_full["parent_version_id"] == old.iloc[1]["version_id"]

@@ -7,6 +7,25 @@ from db.engine import get_engine
 
 MASTER_DATA_COLUMNS = ["long_name", "short_name", "currency", "quote_type"]
 
+# Tabellen mit Daten eines Assets in Löschreihenfolge (abhängige zuerst, `assets` zuletzt) für
+# `remove_asset` (F-01.06, Q17d, AP 11b). `model_versions` hat keine `asset_id` und wird über
+# `model_configs` erreicht. Nicht betroffen: `fx_rates` (je Währung), `pipeline_runs`.
+# Jede neue Tabelle mit `asset_id` muss hier eingetragen werden (Test prüft das).
+ASSET_TABLES: tuple[str, ...] = (
+    "forecasts",
+    "model_versions",
+    "model_configs",
+    "ma_strategy",
+    "fundamentals",
+    "fundamentals_raw",
+    "stock_infos",
+    "return_features",
+    "price_features",
+    "raw_prices",
+    "assets",
+)
+_VERSIONS_OF_ASSET = "config_id IN (SELECT config_id FROM model_configs WHERE asset_id = :a)"
+
 
 class AssetRepository:
 
@@ -84,3 +103,26 @@ class AssetRepository:
         ).bindparams(bindparam("tickers", expanding=True))
         with get_engine().begin() as conn:
             conn.execute(stmt, {"tickers": list(tickers)})
+
+    # --- Entfernen eines Assets (F-01.06, Q17d; AP 11b) -------------------------------------
+
+    @staticmethod
+    def _where(table: str) -> str:
+        return _VERSIONS_OF_ASSET if table == "model_versions" else "asset_id = :a"
+
+    def asset_data_counts(self, asset_id: int) -> dict[str, int]:
+        """Zeilen je Tabelle, die `remove_asset` löschen würde (für die Rückfrage)."""
+        with get_engine().connect() as conn:
+            return {t: int(conn.execute(text(f"SELECT COUNT(*) FROM {t} WHERE {self._where(t)}"),
+                                        {"a": int(asset_id)}).scalar_one())
+                    for t in ASSET_TABLES}
+
+    def remove_asset(self, asset_id: int) -> dict[str, int]:
+        """Löscht das Asset und alle seine Daten in einer Transaktion (Q17d). Liefert die
+        gelöschten Zeilen je Tabelle. Modelldateien entfernt der Aufrufer."""
+        deleted = {}
+        with get_engine().begin() as conn:
+            for table in ASSET_TABLES:
+                deleted[table] = conn.execute(text(f"DELETE FROM {table} WHERE {self._where(table)}"),
+                                              {"a": int(asset_id)}).rowcount
+        return deleted
