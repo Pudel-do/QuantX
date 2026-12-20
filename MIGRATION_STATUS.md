@@ -103,8 +103,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | ✅ | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-19 (Commit `4b89cfd`) |
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
-| 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | 🧪 | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); Abnahme durch den Nutzer offen |
-| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
+| 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
+| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | 🔄 | in Vorbereitung (2026-12-20); Entscheidungen U1–U7 offen |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
 
@@ -1016,7 +1016,7 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP
 
 **Nächster Schritt:** AP 13 (siehe unten).
 
-### AP 13 – Market-Sektion · 🧪 umgesetzt 2026-12-20, Abnahme offen
+### AP 13 – Market-Sektion · ✅ abgenommen 2026-12-20 (Commit `023ba48`)
 
 Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 13); FUNCTION_MATRIX F-12.04–F-12.06, A-01, A-06, Kap. 4; PROJECT_ANALYSIS Q2/Q2c, Q16, Q17f/Q17i, Q18a/Q18b; Quellcode `core/dashboard_adapter.py`, `core/metrics.py`, `dashboard/sections/market.py`, `dashboard/figures.py`; Altlogik `main:core/dashboard_adapter.py:163-185, 560-608`; Referenztests `tests/regression/test_metrics_reference.py`, `test_process_prices_reference.py`.
 
@@ -1066,4 +1066,26 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 13); 
    ```
    → `total_return` und `ann_return` entsprechen der Tabellenzeile bei voll aufgezogenem Regler (Anzeige in Prozent).
 
-**Nächster Schritt:** Abnahme von AP 13 durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 14 (Portfolio, Größe L) vorbereiten; Vorgabe: Tabellen-id `portfolio_performance_table`.
+**Abnahme (Nutzer, 2026-12-20):** abgenommen, Checkliste geprüft, Commit `023ba48`.
+
+**Nächster Schritt:** AP 14 (siehe unten).
+
+### AP 14 – Portfolio · 🔄 in Vorbereitung (2026-12-20)
+
+Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 14, Vorgabe `portfolio_performance_table`); FUNCTION_MATRIX F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08, A-01, A-08, A-19, A-20, A-22–A-25; PROJECT_ANALYSIS Q20a–Q20d, Q18e, Q17h; Altlogik `main:core/portfolio_generator.py`, `main:core/dashboard_adapter.py:187-251, 700-1026, 1142-1158`, `main:config/constant.json`; Referenzdaten `data/processed/portfolio_long_position.pkl`, `portfolio_performance.csv`, `data/raw/stock_returns.csv`; vorhandene Views `v_latest_price` (AP 12), `v_latest_future_forecast` (AP 11a).
+
+**Befunde:**
+- `main` verwirft nach dem Zuschnitt auf den Regler die erste Zeile und setzt NaN → 0 (`_return_cleaning`, `:1152-1158`), für Bestandteile und Benchmark; die Market-Sektion verwirft keine Zeile.
+- Die Max-Sharpe-Zielfunktion in `main` skaliert die Rendite mit einem positiven Faktor (A-19); bei `risk_free_rate` 0 ändert das die Gewichte nicht, nur die Konvergenz von SLSQP. Ein R-Vergleich der Gewichte mit Toleranz 0,001 ist damit möglich.
+- `constant.json` in `013` fehlen die Spaltennamen der Portfolio-Tabellen (`sharpe_ratio`, `bench_corr`, `opt_weight`, `act_weight`, `long_pos`, `amount`, `benchmark`); `port_keys` enthält noch `equal`.
+- Referenz für die Stückzahl-Logik (A-08): `portfolio_long_position.pkl` (je Typ `OPTIMAL_WEIGHT`, `ACTUAL_WEIGHT`, `LONG_POSITION`, `AMOUNT`); Kurs = `AMOUNT / LONG_POSITION` nur für Positionen > 0; `investment` aus `parameter.legacy.json`.
+- Die Custom-Eingaben speichert `main` in einem `dcc.Store` ohne `storage_type` (nur im Speicher der Seite, nach dem Neuladen leer).
+
+**Offene Entscheidungen (Empfehlung jeweils zuerst):**
+- U1 Erste Zeile des Reglerzeitraums: wie `main` verworfen (vor der Fensterbestimmung nach Q20b); so sind die R-Vergleiche bei gleicher Historie identisch.
+- U2 Spaltennamen in `constant.json["dashboard"]` ergänzen: „Sharpe Ratio“, „Benchmark Correlation“, „Optimal Weight“, „Actual Weight“, „Long Position“, „Amount (EUR)“, „Price (EUR)“, „Price Date“, „Benchmark“; `port_keys.equal` entfernen. Benchmark-Zeile und -Linie heißen „Benchmark (<Anzeigename>)“.
+- U3 Long-Positionen: zusätzlich Kurs (EUR) und Kursdatum je Asset; Asset ohne Kurs: Zeile bleibt mit „–“ und Hinweis.
+- U4 Custom-Eingaben wie `main` im Speicher der Seite (`dcc.Store` ohne `storage_type`), Beschriftung mit Anzeigenamen; neue Bestandteile starten mit 0.
+- U5 Hinweise gesammelt unter der Grafik: gekürztes Fenster (Start und bestimmendes Asset), kein gemeinsamer Tag, ausgeblendeter Typ (Optimierung fehlgeschlagen bzw. Custom ungültig), Zukunftslinie (prognostizierter Gewichtsanteil je Typ, ältere Prognosen mit `as_of_date`, Grund ohne Zukunftslinie), Asset ohne Kurs.
+- U6 Tabellen-Styling: `portfolio_performance_table` (Renditen divergierend in Prozent mit Vorzeichen, Vola Volatilitätsskala, Sharpe divergierend als Zahl, Korrelation zur Benchmark neutral nach Betrag S3), `weight_table` (Gewichte als Heatbar in Prozent über `port_keys`), `long_positions` (Gewichte als Heatbar, Stückzahl und Betrag als Zahl).
+- U7 Umsetzung in zwei Schritten mit einer Abnahme am Ende: (1) `core/portfolio.py` mit U- und R-Tests, (2) Adapter, Sektion und Styling.
