@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-20 (AP 12: Entscheidungen O1–O7, `v_asset_names` entfällt; ✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1; AP 11 in 11a/11b geteilt, Entscheidung M0) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-20 (AP 13: Entscheidungen T1–T6, Tabellen-ids `stock_performance_table`/`portfolio_performance_table`; AP 12: Entscheidungen O1–O7, `v_asset_names` entfällt; ✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1; AP 11 in 11a/11b geteilt, Entscheidung M0) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
@@ -369,8 +369,9 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Ziel:** Market-Sektion auf der neuen Grundlage; Ende der Einschränkung aus Regel 6.
 - **F-IDs:** F-12.04–F-12.06 · **Abh.:** 08, 12
 - **Ersetzte Altteile:** Inline-Kumulierung und Altkennzahlen in `core/dashboard_adapter.py`; `dashboard/callbacks.py` (→ `dashboard/sections/market.py`).
-- **Dateien:** `dashboard/sections/market.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`.
-- **Optimierungen:** keine.
+- **Dateien:** `dashboard/sections/market.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`, `dashboard/styles/table_styles.py`, `dashboard/components/tables.py`.
+- **Entscheidungen (2026-12-20):** T1 Kumulierung über `core.metrics` (Startwert 1000), `ffill` nur in der Figur, Beschriftung wie `main`; T2 Tabellen-id `stock_performance_table` wie `main` (Ergänzung des Nutzers: die Portfolio-Tabelle heißt in AP 14 `portfolio_performance_table`); T3 keine Benchmark in Market; T4 fehlende Kennzahl als „–“; T5 R-Test gegen Log-Renditen auf echten Handelstagen aus `features/daily_trading_data.pkl`; T6 Kennzahlen spaltenweise in einem Aufruf.
+- **Optimierungen:** T6 (Nachweis der Gleichheit durch den R-Test, Toleranz 1e-12).
 - **Tests:** U Daten der Sektion für eine Auswahl (ohne Benchmark, Schlüssel Ticker); R Performance-Tabelle gegen eine auf echten Handelstagen neu berechnete Referenz (A-01, A-06); M.
 - **Abnahme:** Market-Sektion vollständig.
 - **Risiken:** gering.
@@ -380,6 +381,7 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **F-IDs:** F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 · **Abh.:** 08, 11, 12
 - **Ersetzte Altteile:** `core/portfolio_generator.py` (alle genutzten Funktionen), `PortfolioGenerator.get_equal_weights`, Schlüssel `equal` in `port_keys`; Portfolio-Teil von `Visualization.py`.
 - **Dateien:** `core/portfolio.py`, `dashboard/sections/portfolio.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`, `config/constant.json`.
+- **Vorgabe aus AP 13 (T2, Nutzer 2026-12-20):** Die Performance-Tabelle der Portfolio-Sektion erhält die id `portfolio_performance_table` (in `main`: `performance_table`); Konfigurationseintrag in `TABLE_CONFIG` unter diesem Namen.
 - **Optimierungen:** Kovarianzmatrix einmal je Optimierung statt in jedem Aufruf der Zielfunktion (`core/portfolio_generator.py:151-170`); Portfoliorendite als Matrixprodukt statt Schleife je Ticker (`:35-53`). Nachweis: gleiche Gewichte (Toleranz 1e-9 bzw. 0,001 nach A-25) und gleiche Renditen.
 - **Tests:** U gemeinsames Fenster, NaN → 0 im Fenster, kein gemeinsamer Tag (A-23); R Gewichte Min-Varianz/Max-Sharpe gegen `main` für Auswahlen mit gleicher Historie, Toleranz 0,001 (A-19, A-25); U ungültige Custom-Summe, `success = false`, ungerundete Gewichte (A-25); U zukünftige Rendite: Schritt 1, ältere `as_of_date`, Asset ohne Prognose, keine Prognose, Reglerende vor dem Datenrand (A-24); R Stückzahlen gegen `portfolio_long_position.pkl` (A-08); U Custom-Umverteilung als reine Funktion gleich `main`; M leere Auswahl (A-20), drei Typen (A-22).
 - **Abnahme:** Portfolio-Sektion vollständig.

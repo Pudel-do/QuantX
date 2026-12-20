@@ -35,9 +35,10 @@ HEATBAR_COLOR = "#d6e9f8"
 RELATIVE_SCALES = ("diverging", "volatility")
 RELATIVE_HINT = "Farbskala relativ zu den Werten der Tabelle"
 
-# Spaltenschlüssel → (Format, Stilart); Einträge der übrigen Tabellen folgen in AP 13–15 (O6).
+# Spaltenschlüssel → (Format, Stilart); Einträge der übrigen Tabellen folgen in AP 14/15 (O6).
+# Tabellen-ids wie main; die Portfolio-Tabelle heißt ab AP 14 `portfolio_performance_table` (T2).
 TABLE_CONFIG = {
-    "performance_table": {
+    "stock_performance_table": {
         "total_ret": ("percent_signed", "diverging"),
         "ann_mean_ret": ("percent_signed", "diverging"),
         "ann_vola": ("percent", "volatility"),

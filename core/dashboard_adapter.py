@@ -12,7 +12,8 @@ Figuren (E-04).
 - Auswahl (Q17f, Q17g): gespeicherte Ticker werden mit den vorhandenen Assets abgeglichen; die
   Benchmark ist nicht auswählbar; ohne gespeicherte Auswahl alle Assets außer der Benchmark.
 
-Die Kennzahlen der Market-Sektion nutzen bis AP 13 die Altformeln aus `misc.utils` (O2).
+Market-Sektion (F-12.04–F-12.06, AP 13): Kennzahlen, Kumulierung und Korrelation über
+`core.metrics` (Q2c), spaltenweise in einem Aufruf (T6); nur Assets ohne Benchmark (T3).
 """
 
 import logging
@@ -20,12 +21,11 @@ import re
 import threading
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 
+from core.metrics import annualized_return, annualized_vola, correlation, cumulate_returns, total_return
 from db.repositories.pipeline_runs import PipelineRunRepository
 from misc.schema_utils import read_sql
-from misc.utils import calc_annualized_mean_return, calc_annualized_vola, calc_total_return
 
 log = logging.getLogger(__name__)
 
@@ -163,24 +163,33 @@ class DashboardAdapter:
         frame.index.name = "date"
         return frame.loc[slice(pd.Timestamp(start) if start else None, pd.Timestamp(end) if end else None)]
 
-    # Market-Sektion (Kennzahlen bis AP 13 mit den Altformeln, O2)
+    # Market-Sektion (F-12.04–F-12.06, AP 13)
+    def market_tickers(self, tickers) -> list[str]:
+        """Auswahl ohne Benchmark (T3); die Benchmark erscheint wie in `main` nicht in Market."""
+        benchmarks = set(self.assets().index[self.assets()["benchmark_flag"]])
+        return [t for t in dict.fromkeys(tickers or []) if t not in benchmarks]
+
+    def market_returns(self, tickers, start, end) -> pd.DataFrame:
+        return self.returns(self.market_tickers(tickers), start, end)
+
     def cumulative_returns(self, tickers, start, end) -> pd.DataFrame:
-        rets = self.returns(tickers, start, end)
-        return rets.cumsum().apply(np.exp) * 1000
+        """Kumulierte Renditen ab 1000 über den Zeitraum (F-12.04, F-06.06); NaN bleiben, das
+        Auffüllen für die Grafik übernimmt die Figur (T1)."""
+        return cumulate_returns(self.market_returns(tickers, start, end))
 
     def performance_rows(self, tickers, start, end) -> list[dict]:
-        """Zeilen der Performance-Tabelle, ungerundet als Anteile (Anzeige in Prozent, S6)."""
-        rets = self.returns(tickers, start, end)
-        labels = self.labels(rets.columns)
+        """Zeilen der Performance-Tabelle (F-12.05): Gesamt- und ann. Rendite, ann. Vola (A-01),
+        ungerundet als Anteile (Anzeige in Prozent, S6); fehlende Kennzahl → None (Anzeige „–“, T4)."""
+        rets = self.market_returns(tickers, start, end)
+        if rets.columns.empty:
+            return []
         c = self.const_cols
-        rows = []
-        for ticker in rets.columns:
-            values = rets[ticker].dropna()
-            rows.append({c["asset"]: labels[ticker],
-                         c["ann_mean_ret"]: float(calc_annualized_mean_return(values)),
-                         c["total_ret"]: float(calc_total_return(values)),
-                         c["ann_vola"]: float(calc_annualized_vola(values))})
-        return rows
+        table = pd.DataFrame({c["ann_mean_ret"]: annualized_return(rets),
+                              c["total_ret"]: total_return(rets),
+                              c["ann_vola"]: annualized_vola(rets)})
+        table.insert(0, c["asset"], table.index.map(self.labels(rets.columns)))
+        return table.astype(object).where(table.notna(), None).to_dict("records")
 
     def correlation(self, tickers, start, end) -> pd.DataFrame:
-        return self.returns(tickers, start, end).corr()
+        """Korrelationsmatrix der Auswahl (F-12.06, F-06.07), Schlüssel Ticker."""
+        return correlation(self.market_returns(tickers, start, end))

@@ -102,8 +102,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ✅ | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d34b77d`) |
 | 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | ✅ | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-19 (Commit `4b89cfd`) |
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
-| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | 🧪 | `pytest` 475 grün (2026-12-20, inkl. `slow`); Abnahme durch den Nutzer offen |
-| 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
+| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
+| 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | 🧪 | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); Abnahme durch den Nutzer offen |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
@@ -952,7 +952,7 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
 
 **Nächster Schritt:** AP 12 (siehe unten).
 
-### AP 12 – Dashboard-Grundgerüst · 🧪 umgesetzt 2026-12-20, Abnahme offen
+### AP 12 – Dashboard-Grundgerüst · ✅ abgenommen 2026-12-20 (Commit `cee7f39`)
 
 Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP 12), 6; FUNCTION_MATRIX F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 und Kap. 4; PROJECT_ANALYSIS Q9/9a, Q16, Q17f–Q17i, Q20e, Q20f, 9.7; Quellcode `app.py`, `dashboard/`, `core/dashboard_adapter.py`, `db/repositories/pipeline_runs.py`; Stilarten aus `main:core/dashboard_adapter.py:67-110, 1199-1441`.
 
@@ -1012,4 +1012,58 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP
    - Sektionen Portfolio, Technical, Backtesting mit Hinweis „Inhalt folgt in AP 14/15“.
 5. Neuer Datenstand ohne Neustart: Dashboard offen lassen, `run_pipeline.py` oder `run_forecast_pipeline.py` ausführen, danach die Seite neu laden → in der Konsole des Dashboards erscheint „Dashboard cache: new data version …, cache cleared“; ein geänderter Datenstand bzw. Forecast-Tag ist im Kopf sichtbar.
 
-**Nächster Schritt:** Abnahme von AP 12 durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 13 (Market-Sektion) in einer neuen Sitzung vorbereiten. Einstieg nach Abschnitt 1 (Liste ab Phase 5).
+**Abnahme (Nutzer, 2026-12-20):** abgenommen, Checkliste Schritte 1–5 geprüft, Commit `cee7f39`.
+
+**Nächster Schritt:** AP 13 (siehe unten).
+
+### AP 13 – Market-Sektion · 🧪 umgesetzt 2026-12-20, Abnahme offen
+
+Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 13); FUNCTION_MATRIX F-12.04–F-12.06, A-01, A-06, Kap. 4; PROJECT_ANALYSIS Q2/Q2c, Q16, Q17f/Q17i, Q18a/Q18b; Quellcode `core/dashboard_adapter.py`, `core/metrics.py`, `dashboard/sections/market.py`, `dashboard/figures.py`; Altlogik `main:core/dashboard_adapter.py:163-185, 560-608`; Referenztests `tests/regression/test_metrics_reference.py`, `test_process_prices_reference.py`.
+
+**Befunde:**
+- Die Market-Sektion in `main` zeigt nur Aktien (`stock_rets`), nie die Benchmark; die Benchmark erscheint nur in der Portfolio-Sektion (`main:core/dashboard_adapter.py:893-987`).
+- Kumulierung in `main` mit `ffill` nur für die Grafik (`:583`); Tabelle mit Gesamt-, ann. Rendite und Altformel der Vola (`:596-608`).
+- In `main` heißt die Market-Tabelle `stock_performance_table`, `performance_table` ist die Portfolio-Tabelle (AP 14). In `013` trägt die Market-Tabelle seit AP 12 die id `performance_table`.
+- `core/metrics.py` (AP 08) deckt F-06.03–F-06.07 ab; die Kennzahlen lassen sich spaltenweise in einem Aufruf berechnen.
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-20, jeweils Empfehlung; T2 ergänzt):**
+1. T1 Kumulierte Renditen über `core.metrics.cumulate_returns` (Startwert 1000) im Reglerzeitraum; `ffill` nur in der Figur wie `main`; Beschriftung „Cumulative Returns“/„Asset“ wie `main`; Zeitraum in der Textanzeige wie AP 12.
+2. T2 Tabellen-id `stock_performance_table` wie `main`. **Ergänzung des Nutzers:** Die Portfolio-Tabelle in AP 14 heißt `portfolio_performance_table` (vermerkt im Steckbrief AP 14).
+3. T3 Keine Benchmark in der Market-Sektion (wie `main`); der Adapter filtert Benchmark-Ticker heraus.
+4. T4 Fehlende Kennzahl: Zeile bleibt, Zelle zeigt „–“ (`nully` der Formate).
+5. T5 R-Test gegen Log-Renditen auf echten Handelstagen aus `features/daily_trading_data.pkl` (Altformeln für Gesamt- und ann. Rendite, `std · sqrt(252)` für die Vola, `corr()`), Toleranz 1e-12, plus Nachweis A-06 an LYP6.DE.
+6. T6 Kennzahlen der Tabelle spaltenweise in einem Aufruf (Regel 8).
+
+**Geänderte und neue Dateien:**
+- `core/dashboard_adapter.py`: Kennzahlen, Kumulierung und Korrelation über `core.metrics` (`total_return`, `annualized_return`, `annualized_vola`, `cumulate_returns`, `correlation`), spaltenweise (T6); neu `market_tickers` (ohne Benchmark, T3), `market_returns`; fehlende Werte als `None` (T4). Import der Altformeln aus `misc.utils` entfernt.
+- `dashboard/figures.py`: `ffill` nur für die Darstellung, Beschriftung wie `main`, Titel „Cumulative Stock Returns“.
+- `dashboard/sections/market.py`: Tabellen-id `stock_performance_table`, Überschrift „Correlation Matrix“ wie `main` (dort mit Tippfehler).
+- `dashboard/styles/table_styles.py`: Konfigurationseintrag `stock_performance_table`, Hinweis auf `portfolio_performance_table`.
+- `dashboard/components/tables.py`: Formate mit `nully` „–“.
+- Tests: neu `tests/regression/test_market_reference.py`, `tests/unit/test_dashboard_figures.py`; erweitert `tests/integration/test_dashboard.py` (Market: Vola-Formel, Benchmark, fehlende Kennzahl, Startwert 1000; Dash-Callback mit Benchmark in der Auswahl), `tests/unit/test_table_styles.py` (`nully`, neue Tabellen-id).
+- Doku: MIGRATION_PLAN (AP 13 Entscheidungen, AP 14 Tabellen-id), dieser Status.
+
+**Ersetzte Altteile (funktional, gelöscht in AP 16):** Altkennzahlen `calc_total_return`, `calc_annualized_mean_return`, `calc_annualized_vola` im Dashboard-Adapter, Inline-Kumulierung; `dashboard/callbacks.py` (bereits seit AP 12 durch `sections/market.py` ersetzt). Ende der Einschränkung aus Regel 6: Market ist vollständig.
+
+**Optimierungen:** T6 umgesetzt; Gleichheit mit der Berechnung je Asset durch den R-Test belegt (1e-12).
+
+**Tests (2026-12-20):** `pytest` → 486 bestanden (11 neu), inkl. `slow` und `regression`.
+- U: Figur füllt Lücken nur in der Darstellung (Lücke vor dem ersten Wert bleibt, Eingabe unverändert), Beschriftung; leere Auswahl → Hinweisfiguren; Formate zeigen „–“.
+- I: Vola nach `std · sqrt(252)`; Benchmark aus Tabelle, Kumulierung und Korrelation herausgefiltert, nur Benchmark → leere Tabelle; eine Beobachtung → Vola `None`, Gesamtrendite vorhanden; Kumulierung ab 1000; Dash-Callback mit Benchmark in der Auswahl liefert nur die Aktien.
+- R: Performance-Tabelle über den Adapter (gesamter Zeitraum und Teilzeitraum 2024-03-01 bis 2025-06-30) gegen die Altformeln bzw. die korrigierte Vola für 4GLD.DE, GAGG.MI, LYP6.DE (1e-12); Altformel der Vola weicht ab (A-01); Kumulierung und Korrelation gegen `main` (1e-12); A-06: LYP6.DE 29,8 % (Werktagsraster) gegen 36,1 % (echte Handelstage) im selben Zeitraum.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 486 bestanden (etwa 9 Minuten).
+2. `.venv/Scripts/python.exe app.py` → M-Prüfpunkte im Browser:
+   - Market-Grafik „Cumulative Stock Returns“: Linien starten bei 1000 am Beginn des Reglerzeitraums, y-Achse „Cumulative Returns“, Legende „Asset“ mit Anzeigenamen; keine Linienunterbrechungen an Feiertagen.
+   - Performance-Tabelle: Volatilität jetzt nach korrigierter Formel (für typische Aktien etwa 15–40 % statt der bisherigen höheren Werte); Renditen mit Vorzeichen in Prozent; Färbung wie in AP 12.
+   - Regler auf einen sehr kurzen Zeitraum (ein Handelstag) → Volatilität „–“.
+   - Überschrift „Correlation Matrix“ über der Heatmap; Achsen mit Anzeigenamen; keine Benchmark (`IWDA.L`) in Grafik, Tabelle und Heatmap.
+3. Optional Plausibilität (schreibgeschützt, ein Asset aus der Auswahl, gesamter Zeitraum):
+   ```sql
+   SELECT a.ticker, COUNT(*) AS n, EXP(SUM(r.daily_returns)) - 1 AS total_return, AVG(r.daily_returns) * 252 AS ann_return
+   FROM return_features r JOIN assets a USING (asset_id) WHERE a.ticker = 'MSFT' GROUP BY a.ticker;
+   ```
+   → `total_return` und `ann_return` entsprechen der Tabellenzeile bei voll aufgezogenem Regler (Anzeige in Prozent).
+
+**Nächster Schritt:** Abnahme von AP 13 durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 14 (Portfolio, Größe L) vorbereiten; Vorgabe: Tabellen-id `portfolio_performance_table`.

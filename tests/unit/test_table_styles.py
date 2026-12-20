@@ -41,8 +41,8 @@ def test_resolve_columns_uses_labels_port_keys_and_ignores_unknown(constants):
 
 
 def test_market_table_config_resolves_completely(constants):
-    specs = resolve_columns(TABLE_CONFIG["performance_table"], constants)
-    assert len(specs) == len(TABLE_CONFIG["performance_table"])
+    specs = resolve_columns(TABLE_CONFIG["stock_performance_table"], constants)
+    assert len(specs) == len(TABLE_CONFIG["stock_performance_table"])
     assert all(s.fmt in FORMATS for s in specs)
 
 
@@ -129,3 +129,7 @@ def test_table_factory_formats_and_relative_hint():
 @pytest.mark.parametrize("fmt, specifier", [("percent_signed", "+.2%"), ("percent", ".2%"), ("number", ".2f")])
 def test_formats_show_percent_with_sign_and_numbers(fmt, specifier):
     assert FORMATS[fmt].to_plotly_json()["specifier"] == specifier
+
+
+def test_formats_show_dash_for_missing_values():
+    assert all(f.to_plotly_json()["nully"] == "–" for f in FORMATS.values())

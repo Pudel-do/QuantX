@@ -4,6 +4,7 @@
 Gerechnet wird ungerundet; gerundet wird nur in der Anzeige. Renditen erscheinen in Prozent mit
 Vorzeichen, Volatilität in Prozent, Kennzahlen wie Sharpe und Korrelation als Zahl.
 Spalten mit relativer Farbskala erhalten einen Hinweis im Tooltip der Kopfzeile (S2).
+Fehlende Werte erscheinen als „–“ (T4, AP 13).
 """
 
 from dash import dash_table
@@ -11,10 +12,11 @@ from dash.dash_table.Format import Format, Scheme, Sign
 
 from dashboard.styles.table_styles import RELATIVE_HINT, RELATIVE_SCALES, ColumnSpec, base_styles
 
+MISSING = "–"
 FORMATS = {
-    "percent_signed": Format(precision=2, scheme=Scheme.percentage, sign=Sign.positive),
-    "percent": Format(precision=2, scheme=Scheme.percentage),
-    "number": Format(precision=2, scheme=Scheme.fixed),
+    "percent_signed": Format(precision=2, scheme=Scheme.percentage, sign=Sign.positive, nully=MISSING),
+    "percent": Format(precision=2, scheme=Scheme.percentage, nully=MISSING),
+    "number": Format(precision=2, scheme=Scheme.fixed, nully=MISSING),
 }
 
 

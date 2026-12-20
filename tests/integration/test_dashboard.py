@@ -135,6 +135,38 @@ def test_performance_rows_unrounded_with_labels(adapter, settings):
     assert rows[0][c["total_ret"]] == pytest.approx(math.exp(0.1) - 1)  # ungerundet, als Anteil
 
 
+# --- Market-Sektion (AP 13) -------------------------------------------------------------------
+
+MSFT_RETURNS = [0.01, -0.02, 0.015, 0.0, 0.03, -0.01, 0.005, -0.004, 0.02, -0.015]
+
+
+def test_market_vola_uses_corrected_formula(db, adapter, settings):
+    insert_returns(db, 1, MSFT_RETURNS)
+    add_run(db, "data", "success")
+    row = adapter.performance_rows(["MSFT"], None, None)[0]
+    expected = pd.Series(MSFT_RETURNS).std(ddof=1) * math.sqrt(252)  # A-01: std · sqrt(252)
+    assert row[settings.constants["dashboard"]["ann_vola"]] == pytest.approx(expected, rel=1e-12)
+
+
+def test_market_excludes_benchmark(adapter, settings):
+    rows = adapter.performance_rows(["IWDA.L", "MSFT", "NFLX"], None, None)
+    assert [r[settings.constants["dashboard"]["asset"]] for r in rows] == ["Microsoft Corporation", "Netflix, Inc."]
+    assert list(adapter.cumulative_returns(["IWDA.L", "MSFT"], None, None).columns) == ["MSFT"]
+    assert list(adapter.correlation(["IWDA.L", "MSFT", "NFLX"], None, None).columns) == ["MSFT", "NFLX"]
+    assert adapter.performance_rows(["IWDA.L"], None, None) == []
+
+
+def test_market_missing_metric_is_none(adapter, settings):
+    row = adapter.performance_rows(["MSFT"], "2024-01-03", "2024-01-03")[0]  # eine Beobachtung
+    assert row[settings.constants["dashboard"]["ann_vola"]] is None
+    assert row[settings.constants["dashboard"]["total_ret"]] == pytest.approx(math.exp(0.01) - 1)
+
+
+def test_market_cumulative_returns_start_at_1000(adapter):
+    cum = adapter.cumulative_returns(["MSFT"], "2024-01-02", "2024-01-03")
+    assert cum["MSFT"].tolist() == pytest.approx([1000 * math.exp(0.01), 1000 * math.exp(0.02)])
+
+
 # --- App --------------------------------------------------------------------------------------
 
 def component_ids(component) -> dict:
@@ -159,7 +191,7 @@ def test_app_layout_with_selection_sliders_and_data_status(db, settings):
     app = create_app(settings)
     ids = component_ids(app.layout())
     assert {"asset_selection", "asset_selection_store", "data_status", "market_slider",
-            "portfolio_slider", "technical_slider", "performance_table"} <= set(ids)
+            "portfolio_slider", "technical_slider", "stock_performance_table"} <= set(ids)
     assert ids["asset_selection_store"].storage_type == "local"
     assert [o["value"] for o in ids["asset_selection"].options] == ["MSFT", "NFLX"]
     assert ids["data_status"].children == f"Datenstand: {local_date('2026-12-20 10:00:00')} · Forecast: –"
@@ -200,13 +232,13 @@ def test_dash_serves_layout_and_runs_callbacks(db, settings):
 
     value = [date_to_ts("2024-01-01"), date_to_ts("2024-01-12")]
     response = post_callback(
-        client, ["cum_returns.figure", "performance_table.data", "corr_heatmap.figure", "market_period.children"],
-        [{"id": "asset_selection", "property": "value", "value": ["MSFT", "NFLX"]},
+        client, ["cum_returns.figure", "stock_performance_table.data", "corr_heatmap.figure", "market_period.children"],
+        [{"id": "asset_selection", "property": "value", "value": ["MSFT", "IWDA.L", "NFLX"]},
          {"id": "market_slider", "property": "value", "value": value}],
         ["asset_selection.value"])
     assert response.status_code == 200
     result = response.get_json()["response"]
-    rows = result["performance_table"]["data"]
+    rows = result["stock_performance_table"]["data"]
     assert [r[settings.constants["dashboard"]["asset"]] for r in rows] == ["Microsoft Corporation", "Netflix, Inc."]
     assert [t["name"] for t in result["cum_returns"]["figure"]["data"]] == ["Microsoft Corporation", "Netflix, Inc."]
 

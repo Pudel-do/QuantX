@@ -1,7 +1,8 @@
-"""Market-Sektion (AP 12 Gerüst, O2; vollständiger Umbau F-12.04–F-12.06 in AP 13).
+"""Market-Sektion (F-12.04–F-12.06; AP 12 Gerüst, AP 13 vollständig).
 
-Nutzt bereits globale Auswahl, Dashboard-Cache, gemeinsamen Regler und Tabellenfabrik.
-Kennzahlen, Benchmark-Vergleich und Figuren folgen in AP 13; ersetzt `dashboard/callbacks.py`.
+Assets der globalen Auswahl ohne Benchmark (T3), Zeitraum über den Market-Regler; kumulierte
+Renditen, Performance-Tabelle und Korrelationsmatrix über `core.metrics` (im Adapter), Figuren
+in `dashboard/figures.py`. Ersetzt `dashboard/callbacks.py`.
 """
 
 from dash import Input, Output, dcc, html
@@ -14,7 +15,7 @@ from dashboard.styles.table_styles import TABLE_CONFIG, register_table_styling, 
 from dashboard.visuals.annotations import build_dash_annotation
 
 SLIDER_ID = "market_slider"
-TABLE_ID = "performance_table"
+TABLE_ID = "stock_performance_table"  # wie main (T2)
 SPACER = {"margin": "40px 0"}
 
 
@@ -31,6 +32,7 @@ def layout(adapter) -> html.Div:
         html.P(" ", style=SPACER),
         build_table(TABLE_ID, adapter.const_cols["asset"], _specs(adapter)),
         html.P(" ", style=SPACER),
+        html.H3("Correlation Matrix"),
         dcc.Graph(id="corr_heatmap"),
     ])
 
