@@ -104,7 +104,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
-| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | 🔄 | in Vorbereitung (2026-12-20); Entscheidungen U1–U7 offen |
+| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | 🧪 | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); Abnahme durch den Nutzer offen |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
 
@@ -1070,7 +1070,7 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 13); 
 
 **Nächster Schritt:** AP 14 (siehe unten).
 
-### AP 14 – Portfolio · 🔄 in Vorbereitung (2026-12-20)
+### AP 14 – Portfolio · 🧪 umgesetzt, Abnahme offen (2026-12-20)
 
 Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 14, Vorgabe `portfolio_performance_table`); FUNCTION_MATRIX F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08, A-01, A-08, A-19, A-20, A-22–A-25; PROJECT_ANALYSIS Q20a–Q20d, Q18e, Q17h; Altlogik `main:core/portfolio_generator.py`, `main:core/dashboard_adapter.py:187-251, 700-1026, 1142-1158`, `main:config/constant.json`; Referenzdaten `data/processed/portfolio_long_position.pkl`, `portfolio_performance.csv`, `data/raw/stock_returns.csv`; vorhandene Views `v_latest_price` (AP 12), `v_latest_future_forecast` (AP 11a).
 
@@ -1081,7 +1081,7 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 14, V
 - Referenz für die Stückzahl-Logik (A-08): `portfolio_long_position.pkl` (je Typ `OPTIMAL_WEIGHT`, `ACTUAL_WEIGHT`, `LONG_POSITION`, `AMOUNT`); Kurs = `AMOUNT / LONG_POSITION` nur für Positionen > 0; `investment` aus `parameter.legacy.json`.
 - Die Custom-Eingaben speichert `main` in einem `dcc.Store` ohne `storage_type` (nur im Speicher der Seite, nach dem Neuladen leer).
 
-**Offene Entscheidungen (Empfehlung jeweils zuerst):**
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-20: alle Empfehlungen übernommen):**
 - U1 Erste Zeile des Reglerzeitraums: wie `main` verworfen (vor der Fensterbestimmung nach Q20b); so sind die R-Vergleiche bei gleicher Historie identisch.
 - U2 Spaltennamen in `constant.json["dashboard"]` ergänzen: „Sharpe Ratio“, „Benchmark Correlation“, „Optimal Weight“, „Actual Weight“, „Long Position“, „Amount (EUR)“, „Price (EUR)“, „Price Date“, „Benchmark“; `port_keys.equal` entfernen. Benchmark-Zeile und -Linie heißen „Benchmark (<Anzeigename>)“.
 - U3 Long-Positionen: zusätzlich Kurs (EUR) und Kursdatum je Asset; Asset ohne Kurs: Zeile bleibt mit „–“ und Hinweis.
@@ -1089,3 +1089,60 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 14, V
 - U5 Hinweise gesammelt unter der Grafik: gekürztes Fenster (Start und bestimmendes Asset), kein gemeinsamer Tag, ausgeblendeter Typ (Optimierung fehlgeschlagen bzw. Custom ungültig), Zukunftslinie (prognostizierter Gewichtsanteil je Typ, ältere Prognosen mit `as_of_date`, Grund ohne Zukunftslinie), Asset ohne Kurs.
 - U6 Tabellen-Styling: `portfolio_performance_table` (Renditen divergierend in Prozent mit Vorzeichen, Vola Volatilitätsskala, Sharpe divergierend als Zahl, Korrelation zur Benchmark neutral nach Betrag S3), `weight_table` (Gewichte als Heatbar in Prozent über `port_keys`), `long_positions` (Gewichte als Heatbar, Stückzahl und Betrag als Zahl).
 - U7 Umsetzung in zwei Schritten mit einer Abnahme am Ende: (1) `core/portfolio.py` mit U- und R-Tests, (2) Adapter, Sektion und Styling.
+
+**Geänderte und neue Dateien:**
+- neu `core/portfolio.py` (ohne DB und Dash): `common_window` (Q20b mit U1; Benchmark auf eigenen Handelstagen im Fenster), `portfolio_returns` (Matrixprodukt), `min_variance_weights`/`max_sharpe_weights` (SLSQP, Kovarianz und Mittelwerte einmal je Optimierung, Prüfung `success` und endliche Gewichte, ungerundet), `performance` (über `core.metrics`, Sharpe mit `risk_free_rate`, Korrelation zur Benchmark), `long_positions` (Logik `get_actual_invest`; ohne Kurs NaN), `future_returns` und `forecast_weight_share` (Q20c), `update_custom_weights` (Umverteilung wie `main`) und `check_custom_weights` (Toleranz 0,001).
+- `core/metrics.py`: neu `portfolio_volatility(weights, daily_cov)` = √(wᵀ Σ · 252 w), Matrixform der Vola (F-10.04, Q2c).
+- `core/dashboard_adapter.py`: neu `records`, `PortfolioView`, `benchmark_ticker`, `latest_prices` (`v_latest_price`), `latest_forecasts` (`v_latest_future_forecast`, Ist-Kurs nach `quote_id`), `portfolio_view` (Orchestrierung, Hinweise U5), `_portfolio_future`; Einstellungen `port_keys`, `investment`, `risk_free_rate`, `quote_id`.
+- neu `dashboard/sections/portfolio.py`: Bedienelemente und ids wie `main` (`weight_filter`, `portfolio_constituents`, `weights_container`, `weights_validation_message`, `custom_weights_store`, `portfolio_checklist`, `portfolio_slider`, `portfolio_performances`, `portfolio_dropdown`), neu `portfolio_notes`; Tabellen `portfolio_performance_table`, `weight_table` (Spalten = angezeigte Typen), `long_positions`; reine Hilfen `constituents_update`, `weight_inputs`, `validation_message`; 4 Callbacks plus Zeitraumanzeige und 3 Styling-Callbacks.
+- `dashboard/figures.py`: neu `portfolio_figure` (historisch durchgezogen, Zukunft gestrichelt in der Farbe des Typs, Benchmark dünn grau).
+- `dashboard/components/tables.py`: Format `integer` (Stückzahl), Textspalte `TEXT` (Kursdatum).
+- `dashboard/styles/table_styles.py`: `TABLE_CONFIG` für `portfolio_performance_table`, `weight_table`, `long_positions` (U6).
+- `dashboard/layout.py`, `dashboard/sections/placeholders.py`: Portfolio aus dem Gerüst in das eigene Modul.
+- `config/constant.json`: Spaltennamen nach U2, `port_keys.equal` entfernt.
+- Tests: neu `tests/unit/test_portfolio.py`, `tests/unit/test_dashboard_portfolio_section.py`, `tests/integration/test_dashboard_portfolio.py`, `tests/regression/test_portfolio_reference.py`, eingefrorene Kopie `tests/regression/legacy/portfolio_generator.py` (Optimierer, `get_returns`, `get_actual_invest`, `_return_cleaning`, Custom-Callback aus `main` @ d9fe228); erweitert `tests/unit/test_table_styles.py`, `tests/unit/test_dashboard_figures.py`, `tests/integration/test_dashboard.py` (12 statt 5 Callbacks).
+- Doku: MIGRATION_PLAN (AP 14 Entscheidungen), FUNCTION_MATRIX (F-10.01, F-11.02, F-12.07 nach U1, U3, U4), dieser Status.
+
+**Befunde bei der Umsetzung:**
+- Der Referenzlauf für `portfolio_long_position.pkl` hatte `investment` = 1800 (AMOUNT / ACTUAL_WEIGHT in allen Zeilen gleich), nicht 5000 aus `parameter.legacy.json`. Der R-Test leitet das Investment aus der Referenz ab.
+- `main` zeigt die Custom-Eingaben auf 2 Stellen gerundet; nach einer Umverteilung auf drei Titel (je 0,333…) wird die Summe damit ungültig (0,99). `013` zeigt 4 Stellen.
+
+**Abweichungen (nur Darstellung bzw. Folge von Q18a, keine neue Fachentscheidung):**
+- Die Benchmark bleibt auf ihren eigenen Handelstagen im Fenster (keine Nullrenditen an Tagen, an denen nur die Bestandteile handeln); die Korrelation zur Benchmark läuft paarweise über die gemeinsamen Tage wie F-06.07.
+- Die gestrichelte Zukunftslinie beginnt am letzten historischen Punkt (in `main` mit Lücke).
+- Max-Sharpe bei Portfoliovola 0: Sharpe nicht definiert (I1), die Optimierung gilt als fehlgeschlagen und der Typ wird mit Hinweis ausgeblendet.
+
+**Ersetzte Altteile (funktional, gelöscht in AP 16):** `core/portfolio_generator.py` (`get_returns`, `get_max_sharpe_weights`, `get_min_var_weights`, `get_actual_invest`, `get_portfolio_performance`, Zielfunktionen), `get_equal_weights` und Schlüssel `equal` (entfernt), Portfolio-Teil von `main:core/dashboard_adapter.py` (`:700-1026`, `_return_cleaning`), `misc/utils.get_future_returns`.
+
+**Optimierungen:** Kovarianz und mittlere Renditen einmal je Optimierung; Portfoliorendite als Matrixprodukt. Nachweis: Gewichte gleich `main` (Toleranz 0,001, A-25), Portfoliorenditen gleich der Schleife `get_returns` (1e-12).
+
+**Tests (2026-12-20):** `pytest` → 547 bestanden (61 neu), inkl. `slow` und `regression`.
+- U (`core/portfolio.py`, Seed 14): Fenster mit verworfener erster Zeile, gekürztes Fenster mit bestimmendem Asset, NaN → 0 im Fenster, Benchmark auf eigenen Tagen, kein gemeinsamer Tag; Portfoliorendite mit fehlenden Gewichten; Min-Varianz minimal und Vola gleich `annualized_vola(R·w)`; Max-Sharpe optimal bezüglich `sharpe_ratio` mit `risk_free_rate` 0 und 0,02; ungerundete Gewichte; simuliertes `success = false` und nicht-endliche Gewichte → kein Ergebnis mit Protokoll; ein Bestandteil → Gewicht 1; Kennzahlen mit Benchmark-Zeile; Long-Positionen wie `main`, ohne Kurs NaN; Zukunft: Schritt 1 aus dem Ist-Kurs, nur nach dem Fensterende, Asset ohne Prognose trägt 0 bei, Gewichtsanteil, fehlender Ist-Kurs; Custom-Umverteilung in 8 Fällen gleich dem Callback aus `main`; Prüfung gültig/leer/ungültig.
+- U (Sektion, Styling, Figur): Bestandteile folgen der globalen Auswahl, Validierungstexte wie `main`, Eingaben mit Anzeigenamen; Tabellenkonfiguration vollständig aus `constant.json`, ohne `EQUAL WEIGHTS`; Text- und Ganzzahlspalte; Figur mit gestrichelter Zukunft in gleicher Farbe und dünner Benchmark.
+- I (Test-DB, Adapter und Dash): Tabellen, Linien und Benchmark-Zeile „Benchmark (<Anzeigename>)“; Zukunftslinie aus `adj_close` am `as_of_date`, Gewichtsanteil im Hinweis; ohne Zukunftslinie bei Reglerende vor dem Datenrand bzw. ohne Prognose; ältere Prognose gekennzeichnet, nur Schritte nach dem Fenster; gekürztes Fenster und Asset ohne Kurs (Zeile mit „–“); kein gemeinsamer Tag; keine Bestandteile; ungültige Custom-Summe ausgeblendet, Hinweis nur bei gewähltem Custom; tatsächliche Gewichte; fehlgeschlagene Optimierung ausgeblendet; Dash-Callbacks (Layout, Hauptcallback, leere Bestandteile A-20, Bestandteile aus der globalen Auswahl, Umverteilung beim Entfernen).
+- R: `common_window` gleich `_return_cleaning`; Gewichte Min-Varianz/Max-Sharpe gegen die eingefrorene Kopie auf `data/raw/stock_returns.csv` (4GLD.DE + GAGG.MI gesamte Historie; + LYP6.DE 2024-03-01 bis 2025-12-31), Toleranz 0,001; Portfoliorendite gleich `get_returns` (1e-12); Stückzahlen, tatsächliche Gewichte und Beträge gegen `portfolio_long_position.pkl` für Max-Sharpe, Min-Varianz und Custom.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 547 bestanden (etwa 7–11 Minuten).
+2. `.venv/Scripts/python.exe app.py` → M-Prüfpunkte in der Portfolio-Sektion:
+   - Bestandteile: nur Assets der globalen Auswahl, mit Anzeigenamen; ein Asset in der globalen Auswahl abwählen → verschwindet aus den Bestandteilen; wieder wählen → erscheint als Bestandteil.
+   - Portfoliotypen: genau drei (MINIMUM VARIANCE, MAXIMUM SHARPE RATIO, CUSTOM WEIGHTS), kein EQUAL WEIGHTS.
+   - Custom Weights: Eingaben mit Anzeigenamen; Summe 1 → „✔️ Valid Custom Weights“; Summe ≠ 1 → rote Meldung, CUSTOM WEIGHTS verschwindet aus Grafik und Tabellen, Hinweis unter der Grafik. Einen Bestandteil abwählen → sein Gewicht wird auf die übrigen verteilt, die Summe bleibt 1. Nach dem Neuladen der Seite sind die Eingaben leer (Speicher der Seite).
+   - Grafik: Linien je Typ ab 1000, gestrichelte Zukunftslinie in gleicher Farbe schließt am letzten Tag an, Benchmark dünn grau als „Benchmark (<Anzeigename>)“. Hinweis „Zukunftslinie, prognostizierter Gewichtsanteil …“.
+   - Regler rechts vom Datenrand wegziehen → keine gestrichelte Linie, Hinweis „Das Reglerende liegt vor dem Datenrand“.
+   - Ein Asset mit kurzer Historie in die Bestandteile aufnehmen, Regler ganz links → Hinweis „Gemeinsames Fenster ab … bestimmt durch …“, Linien beginnen erst dort.
+   - Alle Bestandteile abwählen → leere Grafik und leere Tabellen, kein Fehler (A-20).
+   - Performance-Tabelle: Zeilen je Typ plus Benchmark-Zeile; Renditen in Prozent mit Vorzeichen, Vola in Prozent, Sharpe und Korrelation als Zahl; Benchmark-Korrelation der Benchmark-Zeile 1,00.
+   - „Actual Weight“ im ersten Auswahlfeld → Gewichte etwas kleiner (Restbetrag nicht investiert), Linien und Kennzahlen ändern sich leicht.
+   - Gewichtstabelle: nur die angezeigten Typen als Spalten, Balken nach Gewicht.
+   - Long Positions: Typ wählbar; Spalten mit Kurs (EUR) und Kursdatum; Summe der Beträge höchstens `portfolio.investment`.
+3. Optional Plausibilität (schreibgeschützt):
+   ```sql
+   SELECT * FROM v_latest_price;
+   ```
+   → Kurs und Kursdatum entsprechen den Spalten „Price (EUR)“ und „Price Date“ der Long-Positionen.
+   ```sql
+   SELECT a.ticker, f.as_of_date, MIN(f.target_date) AS first_target, COUNT(*) AS steps
+   FROM v_latest_future_forecast f JOIN assets a USING (asset_id) GROUP BY a.ticker, f.as_of_date;
+   ```
+   → Assets mit `as_of_date` vor dem letzten Renditetag erscheinen im Hinweis „Ältere Prognosen“.

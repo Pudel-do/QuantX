@@ -228,7 +228,9 @@ def test_dash_serves_layout_and_runs_callbacks(db, settings):
     client = app.server.test_client()
     assert client.get("/_dash-layout").status_code == 200
     deps = client.get("/_dash-dependencies")
-    assert deps.status_code == 200 and len(deps.get_json()) == 5  # Auswahl, Market, Styling, 2 Zeiträume
+    # Auswahl, Market + Styling, Technical-Zeitraum; Portfolio (AP 14): Bestandteile, Custom Weights,
+    # Validierung, Hauptcallback, Zeitraum, 3 × Styling
+    assert deps.status_code == 200 and len(deps.get_json()) == 12
 
     value = [date_to_ts("2024-01-01"), date_to_ts("2024-01-12")]
     response = post_callback(

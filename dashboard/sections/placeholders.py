@@ -1,8 +1,8 @@
-"""Gerüst der Sektionen Portfolio, Technical und Backtesting (AP 12, O3).
+"""Gerüst der Sektionen Technical und Backtesting (AP 12, O3).
 
-Portfolio und Technical haben bereits ihren Regler (F-12.03, Q20f) mit Zeitraumanzeige; die
-Inhalte folgen in AP 14 (Portfolio) und AP 15 (Technical, Backtesting). Backtesting hat wie
-`main` keinen Regler.
+Technical hat bereits seinen Regler (F-12.03, Q20f) mit Zeitraumanzeige; die Inhalte folgen in
+AP 15. Backtesting hat wie `main` keinen Regler. Die Portfolio-Sektion hat seit AP 14 ein eigenes
+Modul (`dashboard/sections/portfolio.py`).
 """
 
 from dash import html
@@ -13,7 +13,6 @@ NOTE_STYLE = {"color": "#5d6d7e", "fontStyle": "italic"}
 
 # Sektion → (Überschrift, Regler-id oder None, Arbeitspaket des Inhalts)
 SECTIONS = {
-    "portfolio": ("Portfolio Analysis", "portfolio_slider", "AP 14"),
     "technical": ("Technical Analysis", "technical_slider", "AP 15"),
     "backtesting": ("Backtesting", None, "AP 15"),
 }

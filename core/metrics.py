@@ -45,6 +45,14 @@ def annualized_vola(returns):
     return returns.std(ddof=1) * np.sqrt(TRADING_DAYS)
 
 
+def portfolio_volatility(weights, daily_cov) -> float:
+    """Annualisierte Portfoliovolatilität `sqrt(wᵀ · Σ · 252 · w)` (F-10.04, Q2c): Matrixform von
+    `annualized_vola` für eine Gewichtung; `daily_cov` = Kovarianz der täglichen Renditen."""
+    w = np.asarray(weights, dtype=float)
+    variance = float(w @ (np.asarray(daily_cov, dtype=float) * TRADING_DAYS) @ w)
+    return float(np.sqrt(max(variance, 0.0)))
+
+
 def sharpe_ratio(returns, risk_free_rate: float = 0.0):
     """Sharpe Ratio `(ann. Rendite − risk_free_rate) / ann. Vola` (F-06.05, Q2a, I2).
 

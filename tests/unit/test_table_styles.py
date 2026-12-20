@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from dashboard.components.tables import FORMATS, build_table
+from dashboard.components.tables import FORMATS, TEXT, build_table
 from dashboard.styles.table_styles import (GREEN, NEAR_ZERO, NEUTRAL, PORT_KEYS, RED, RELATIVE_HINT,
                                            TABLE_CONFIG, ColumnSpec, _num, abs_scale_styles, base_styles,
                                            build_styles, diverging_styles, heatbar_styles,
@@ -44,6 +44,33 @@ def test_market_table_config_resolves_completely(constants):
     specs = resolve_columns(TABLE_CONFIG["stock_performance_table"], constants)
     assert len(specs) == len(TABLE_CONFIG["stock_performance_table"])
     assert all(s.fmt in FORMATS for s in specs)
+
+
+@pytest.mark.parametrize("table_id", ["portfolio_performance_table", "long_positions"])
+def test_portfolio_table_configs_resolve_completely(constants, table_id):
+    """AP 14 U6: alle Spaltenschlüssel stehen in `constant.json["dashboard"]` (U2)."""
+    specs = resolve_columns(TABLE_CONFIG[table_id], constants)
+    assert len(specs) == len(TABLE_CONFIG[table_id])
+    assert all(s.fmt in FORMATS or s.fmt == TEXT for s in specs)
+
+
+def test_portfolio_table_styles(constants):
+    c = constants["dashboard"]
+    perf = {s.label: s for s in resolve_columns(TABLE_CONFIG["portfolio_performance_table"], constants)}
+    assert (perf[c["sharpe_ratio"]].fmt, perf[c["sharpe_ratio"]].style) == ("number", "diverging")
+    assert (perf[c["bench_corr"]].fmt, perf[c["bench_corr"]].style) == ("number", "abs_scale")
+    weights = resolve_columns(TABLE_CONFIG["weight_table"], constants)
+    assert [s.label for s in weights] == list(constants["port_keys"].values())
+    assert "EQUAL WEIGHTS" not in constants["port_keys"].values()                 # Q20a
+    positions = {s.label: s for s in resolve_columns(TABLE_CONFIG["long_positions"], constants)}
+    assert positions[c["act_weight"]].style == "heatbar" and positions[c["long_pos"]].fmt == "integer"
+
+
+def test_table_factory_text_column():
+    table = build_table("t", "Asset", [ColumnSpec("D", TEXT, None), ColumnSpec("N", "integer", None)])
+    columns = {c["id"]: c for c in table.columns}
+    assert columns["D"] == {"id": "D", "name": "D", "type": "text"}
+    assert columns["N"]["format"].to_plotly_json()["specifier"] == ".0f"
 
 
 # --- divergierend (S1, S2, S5) ----------------------------------------------------------------

@@ -5,7 +5,16 @@
         "cum_ret": "Cumulated Return",
         "ann_mean_ret": "Annualized Mean Return (%)",
         "total_ret": "Total Return (%)",
-        "ann_vola": "Annualized Volatility"
+        "ann_vola": "Annualized Volatility",
+        "sharpe_ratio": "Sharpe Ratio",
+        "bench_corr": "Benchmark Correlation",
+        "opt_weight": "Optimal Weight",
+        "act_weight": "Actual Weight",
+        "long_pos": "Long Position",
+        "amount": "Amount (EUR)",
+        "price": "Price (EUR)",
+        "price_date": "Price Date",
+        "benchmark": "Benchmark"
     },
     "fundamentals": {
         "income": "income-statement",
@@ -20,7 +29,6 @@
     "port_keys": {
         "min_var": "MINIMUM VARIANCE",
         "max_sharpe": "MAXIMUM SHARPE RATIO",
-        "custom": "CUSTOM WEIGHTS",
-        "equal": "EQUAL WEIGHTS"
+        "custom": "CUSTOM WEIGHTS"
     }
 }

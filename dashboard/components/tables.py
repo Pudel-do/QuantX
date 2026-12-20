@@ -17,12 +17,15 @@ FORMATS = {
     "percent_signed": Format(precision=2, scheme=Scheme.percentage, sign=Sign.positive, nully=MISSING),
     "percent": Format(precision=2, scheme=Scheme.percentage, nully=MISSING),
     "number": Format(precision=2, scheme=Scheme.fixed, nully=MISSING),
+    "integer": Format(precision=0, scheme=Scheme.fixed, nully=MISSING),
 }
+TEXT = "text"  # Textspalte ohne Zahlenformat (z. B. Kursdatum, AP 14)
 
 
 def table_columns(asset_label: str, specs: list[ColumnSpec]) -> list[dict]:
     columns = [{"id": asset_label, "name": asset_label, "type": "text"}]
-    columns += [{"id": s.label, "name": s.label, "type": "numeric", "format": FORMATS[s.fmt]}
+    columns += [{"id": s.label, "name": s.label, "type": "text"} if s.fmt == TEXT else
+                {"id": s.label, "name": s.label, "type": "numeric", "format": FORMATS[s.fmt]}
                 for s in specs]
     return columns
 

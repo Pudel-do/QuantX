@@ -35,13 +35,31 @@ HEATBAR_COLOR = "#d6e9f8"
 RELATIVE_SCALES = ("diverging", "volatility")
 RELATIVE_HINT = "Farbskala relativ zu den Werten der Tabelle"
 
-# Spaltenschlüssel → (Format, Stilart); Einträge der übrigen Tabellen folgen in AP 14/15 (O6).
-# Tabellen-ids wie main; die Portfolio-Tabelle heißt ab AP 14 `portfolio_performance_table` (T2).
+# Spaltenschlüssel → (Format, Stilart); Einträge der Technical-Tabellen folgen in AP 15 (O6).
+# Tabellen-ids wie main; die Portfolio-Tabelle heißt `portfolio_performance_table` (T2, AP 14 U6).
 TABLE_CONFIG = {
     "stock_performance_table": {
         "total_ret": ("percent_signed", "diverging"),
         "ann_mean_ret": ("percent_signed", "diverging"),
         "ann_vola": ("percent", "volatility"),
+    },
+    "portfolio_performance_table": {
+        "total_ret": ("percent_signed", "diverging"),
+        "ann_mean_ret": ("percent_signed", "diverging"),
+        "ann_vola": ("percent", "volatility"),
+        "sharpe_ratio": ("number", "diverging"),
+        "bench_corr": ("number", "abs_scale"),
+    },
+    "weight_table": {
+        PORT_KEYS: ("percent", "heatbar"),
+    },
+    "long_positions": {
+        "opt_weight": ("percent", "heatbar"),
+        "act_weight": ("percent", "heatbar"),
+        "long_pos": ("integer", None),
+        "amount": ("number", None),
+        "price": ("number", None),
+        "price_date": ("text", None),
     },
 }
 

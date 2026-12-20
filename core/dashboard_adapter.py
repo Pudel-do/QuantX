@@ -14,16 +14,26 @@ Figuren (E-04).
 
 Market-Sektion (F-12.04–F-12.06, AP 13): Kennzahlen, Kumulierung und Korrelation über
 `core.metrics` (Q2c), spaltenweise in einem Aufruf (T6); nur Assets ohne Benchmark (T3).
+
+Portfolio-Sektion (F-10.01–F-10.08, F-11.01–F-11.05, F-12.08; AP 14): Rechnung in
+`core.portfolio`; der Adapter liest Renditen, letzte Kurse (`v_latest_price`) und Prognosen
+(`v_latest_future_forecast`), ruft das Portfolio-Modul auf und liefert Reihen, Tabellenzeilen und
+Hinweise (U5). Daten nach Ticker, Beschriftung erst in der Ausgabe.
 """
 
 import logging
 import re
 import threading
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+import numpy as np
 import pandas as pd
 
 from core.metrics import annualized_return, annualized_vola, correlation, cumulate_returns, total_return
+from core.portfolio import (check_custom_weights, common_window, forecast_weight_share, future_returns,
+                            long_positions, max_sharpe_weights, min_variance_weights, performance,
+                            portfolio_returns)
 from db.repositories.pipeline_runs import PipelineRunRepository
 from misc.schema_utils import read_sql
 
@@ -91,6 +101,31 @@ class DataCache:
             return self._entries[key]
 
 
+def records(table: pd.DataFrame) -> list[dict]:
+    """Tabellenzeilen für Dash; fehlende Werte → None (Anzeige „–“, T4)."""
+    return table.astype(object).where(table.notna(), None).to_dict("records")
+
+
+@dataclass
+class PortfolioView:
+    """Ergebnis der Portfolio-Sektion (F-12.08), Spalten und Zeilen bereits beschriftet.
+
+    - `history`/`future`: kumulierte Renditen je Portfoliotyp (Start 1000); `future` beginnt am
+      letzten historischen Tag, damit die gestrichelte Linie anschließt (nur Darstellung).
+    - `benchmark`: kumulierte Benchmark-Renditen (Name = Beschriftung) oder None.
+    - `weight_columns`: angezeigte Typen der Gewichtstabelle (in der Reihenfolge von `port_keys`).
+    - `notes`: Hinweise unter der Grafik (U5).
+    """
+    history: pd.DataFrame = field(default_factory=pd.DataFrame)
+    future: pd.DataFrame = field(default_factory=pd.DataFrame)
+    benchmark: pd.Series | None = None
+    performance_rows: list = field(default_factory=list)
+    weight_rows: list = field(default_factory=list)
+    weight_columns: list = field(default_factory=list)
+    position_rows: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+
+
 # --- Adapter ---------------------------------------------------------------------------------
 
 class DashboardAdapter:
@@ -99,6 +134,10 @@ class DashboardAdapter:
         self.constants = settings.constants
         self.const_cols = settings.constants["dashboard"]
         self.name_field = settings.dashboard.display_name_field
+        self.port_keys = settings.constants["port_keys"]
+        self.investment = settings.portfolio.investment
+        self.risk_free_rate = settings.portfolio.risk_free_rate
+        self.quote_id = settings.data.quote_id
         self.runs = runs or PipelineRunRepository()
         self.cache = DataCache(self.runs.latest_success)
 
@@ -188,8 +227,147 @@ class DashboardAdapter:
                               c["total_ret"]: total_return(rets),
                               c["ann_vola"]: annualized_vola(rets)})
         table.insert(0, c["asset"], table.index.map(self.labels(rets.columns)))
-        return table.astype(object).where(table.notna(), None).to_dict("records")
+        return records(table)
 
     def correlation(self, tickers, start, end) -> pd.DataFrame:
         """Korrelationsmatrix der Auswahl (F-12.06, F-06.07), Schlüssel Ticker."""
         return correlation(self.market_returns(tickers, start, end))
+
+    # Portfolio-Sektion (F-10.01–F-12.08, AP 14)
+    def benchmark_ticker(self) -> str | None:
+        flagged = self.assets().index[self.assets()["benchmark_flag"]]
+        return flagged[0] if len(flagged) else None
+
+    def latest_prices(self) -> pd.DataFrame:
+        """Letzter Kurs je Asset (Index Ticker; `close` in EUR, `price_date`; F-11.03, Q18e)."""
+        def load():
+            df = read_sql("SELECT ticker, price_date, close FROM v_latest_price", None)
+            return df.set_index("ticker")
+        return self.cache.get(("latest_prices",), load)
+
+    def latest_forecasts(self) -> pd.DataFrame:
+        """Neueste `future`-Prognose je Asset mit Ist-Kurs am `as_of_date` nach `quote_id` (Q20c)."""
+        price_col = "as_of_adj_close" if self.quote_id == "adj_close" else "as_of_close"
+
+        def load():
+            df = read_sql("SELECT a.ticker, f.as_of_date, f.horizon_step, f.target_date, f.predicted_value, "
+                          f"f.{price_col} AS as_of_price FROM v_latest_future_forecast f "
+                          "JOIN assets a ON a.asset_id = f.asset_id ORDER BY a.ticker, f.horizon_step", None)
+            df["target_date"] = pd.to_datetime(df["target_date"])
+            return df
+        return self.cache.get(("latest_forecasts",), load)
+
+    def portfolio_view(self, constituents, start, end, weight_kind: str, shown_types,
+                       custom_weights, position_type: str, at_data_edge: bool) -> PortfolioView:
+        """Portfolio-Sektion für Bestandteile und Reglerzeitraum (F-10.01–F-10.07, F-11.01–F-11.05).
+
+        `weight_kind`: Anzeigename optimaler oder tatsächlicher Gewichte (F-11.04); `shown_types`:
+        Typen der Checkliste; `position_type`: Typ der Long-Positionen; `at_data_edge`: Reglerende
+        am Datenrand (Voraussetzung der Zukunftslinie, Q20c).
+        """
+        c, keys = self.const_cols, self.port_keys
+        tickers = list(dict.fromkeys(constituents or []))
+        view = PortfolioView()
+        if not tickers:
+            return view  # A-20: leere Ausgaben für alle Elemente
+        labels = self.labels(tickers)
+
+        bench_ticker = self.benchmark_ticker()
+        bench_rets = self.returns([bench_ticker], start, end)[bench_ticker] if bench_ticker else None
+        window = common_window(self.returns(tickers, start, end), bench_rets)
+        if window is None:
+            view.notes.append("Kein gemeinsamer Handelstag der Bestandteile im Zeitraum: keine Berechnung.")
+            return view
+        if window.shortened:
+            view.notes.append(f"Gemeinsames Fenster ab {window.start:%Y-%m-%d}, bestimmt durch "
+                              f"{labels[window.limiting]} (spätester erster Handelstag).")
+
+        # Gewichte je Typ (Q20d): ausgeblendete Typen mit Hinweis
+        optimal = {}
+        for key, result in ((keys["min_var"], min_variance_weights(window.returns)),
+                            (keys["max_sharpe"], max_sharpe_weights(window.returns, self.risk_free_rate))):
+            if result.success:
+                optimal[key] = result.weights
+            else:
+                view.notes.append(f"{key}: Optimierung fehlgeschlagen ({result.message}), Typ ausgeblendet.")
+        custom = check_custom_weights(custom_weights, tickers)
+        if custom.valid:
+            optimal[keys["custom"]] = custom.weights
+        elif keys["custom"] in (shown_types or []) or position_type == keys["custom"]:
+            view.notes.append(f"{keys['custom']}: Summe {custom.total:.3f} statt 1 (Toleranz 0,001), "
+                              "Typ ausgeblendet.")
+
+        # Long-Positionen und tatsächliche Gewichte (F-11.02, U3)
+        prices = self.latest_prices().reindex(tickers)
+        positions = {k: long_positions(w, prices["close"], self.investment) for k, w in optimal.items()}
+        missing = [labels[t] for t in tickers if pd.isna(prices.loc[t, "close"])]
+        if missing:
+            view.notes.append(f"Kein Kurs für {', '.join(missing)}: keine Long-Position.")
+        actual = {k: p["actual_weight"] for k, p in positions.items()}
+        weights = actual if weight_kind == c["act_weight"] else optimal
+        shown = [k for k in keys.values() if k in (shown_types or []) and k in weights]
+
+        if position_type in positions:
+            table = positions[position_type].rename(columns={
+                "optimal_weight": c["opt_weight"], "actual_weight": c["act_weight"],
+                "long_position": c["long_pos"], "amount": c["amount"]})
+            table[c["price"]] = prices["close"]
+            table[c["price_date"]] = prices["price_date"]
+            table.insert(0, c["asset"], table.index.map(labels))
+            view.position_rows = records(table)
+
+        weight_table = pd.DataFrame({k: weights[k] for k in shown}, index=tickers)
+        weight_table.insert(0, c["asset"], weight_table.index.map(labels))
+        view.weight_rows, view.weight_columns = records(weight_table), shown
+        if not shown:
+            return view
+
+        # Historische Renditen, Kennzahlen, Kumulierung (F-10.02, F-10.06)
+        hist = pd.DataFrame({k: portfolio_returns(window.returns, weights[k]) for k in shown})
+        bench_label = (f"{c['benchmark']} ({self.labels([bench_ticker])[bench_ticker]})"
+                       if bench_ticker else c["benchmark"])
+        bench = window.benchmark if window.benchmark is not None and not window.benchmark.empty else None
+        perf = performance(hist, bench, bench_label, self.risk_free_rate).rename(columns={
+            "total_return": c["total_ret"], "annualized_return": c["ann_mean_ret"],
+            "annualized_vola": c["ann_vola"], "sharpe_ratio": c["sharpe_ratio"],
+            "benchmark_correlation": c["bench_corr"]})
+        perf.insert(0, c["asset"], perf.index)
+        view.performance_rows = records(perf)
+        view.history = cumulate_returns(hist)
+        view.benchmark = cumulate_returns(bench).rename(bench_label) if bench is not None else None
+
+        view.future = self._portfolio_future(tickers, labels, window.end, weights, shown,
+                                             view.history, at_data_edge, view.notes)
+        return view
+
+    def _portfolio_future(self, tickers, labels, window_end, weights, shown, history,
+                          at_data_edge, notes) -> pd.DataFrame:
+        """Kumulierte Zukunftsrenditen je Typ (F-10.07, Q20c) mit Hinweisen (U5)."""
+        if not at_data_edge:
+            notes.append("Keine Zukunftslinie: Das Reglerende liegt vor dem Datenrand.")
+            return pd.DataFrame()
+        forecasts = self.latest_forecasts()
+        forecasts = forecasts[forecasts["ticker"].isin(tickers)]
+        if forecasts.empty:
+            notes.append("Keine Zukunftslinie: keine Prognose für die Bestandteile.")
+            return pd.DataFrame()
+        future = future_returns(forecasts, window_end)
+        if future.empty:
+            notes.append(f"Keine Zukunftslinie: keine Prognoseschritte nach {window_end:%Y-%m-%d}.")
+            return pd.DataFrame()
+
+        as_of = forecasts.groupby("ticker")["as_of_date"].first()
+        older = [f"{labels[t]} ({d})" for t, d in as_of.items()
+                 if t in future.columns and pd.Timestamp(d) < window_end]
+        if older:
+            notes.append(f"Ältere Prognosen (Stand as_of_date): {', '.join(older)}.")
+        lines = {}
+        shares = []
+        for key in shown:
+            last = history[key].iloc[-1]
+            steps = portfolio_returns(future, weights[key])
+            cumulated = last * np.exp(steps.cumsum())
+            lines[key] = pd.concat([pd.Series([last], index=[history.index[-1]]), cumulated])
+            shares.append(f"{key} {forecast_weight_share(weights[key], future):.0%}")
+        notes.append(f"Zukunftslinie, prognostizierter Gewichtsanteil: {', '.join(shares)}.")
+        return pd.DataFrame(lines)

@@ -7,7 +7,7 @@ aktuellen Stand, ohne Neustart (Q9, Q20f).
 
 from dash import html
 
-from dashboard.sections import header, market, placeholders
+from dashboard.sections import header, market, placeholders, portfolio
 
 
 def create_layout(adapter) -> html.Div:
@@ -15,7 +15,7 @@ def create_layout(adapter) -> html.Div:
     return html.Div([
         header.layout(adapter),
         *divider, market.layout(adapter), html.Hr(),
-        *divider, placeholders.layout(adapter, "portfolio"), html.Hr(),
+        *divider, portfolio.layout(adapter), html.Hr(),
         *divider, placeholders.layout(adapter, "technical"), html.Hr(),
         *divider, placeholders.layout(adapter, "backtesting"), html.Hr(),
     ], style={"padding": "0 24px"})
@@ -24,4 +24,5 @@ def create_layout(adapter) -> html.Div:
 def register_callbacks(app, adapter) -> None:
     header.register(app, adapter)
     market.register(app, adapter)
+    portfolio.register(app, adapter)
     placeholders.register(app)
