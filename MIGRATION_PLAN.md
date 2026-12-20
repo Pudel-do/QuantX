@@ -1,6 +1,6 @@
 # QuantX – Migrationsplan (MIGRATION_PLAN)
 
-Stand: 2026-12-19 (✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1; AP 11 in 11a/11b geteilt, Entscheidung M0) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
+Stand: 2026-12-20 (AP 12: Entscheidungen O1–O7, `v_asset_names` entfällt; ✅ gesamter Plan freigegeben: Kap. 0–7, E-01 bis E-10, P-01 bis P-05; Ergänzung 6.4 Test-Ticker nach Q20m; E-10 präzisiert nach Q20n; Kap. 1.2 um `core/fx.py` und `exchange_rates.json` in `config/settings.py` ergänzt, AP 06; `core/metrics.py` entsteht bereits in AP 07, Entscheidung H1; AP 11 in 11a/11b geteilt, Entscheidung M0) · Grundlage: `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben), PROJECT_ANALYSIS §10 (Q1–Q20)
 
 ---
 
@@ -358,10 +358,11 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Ziel:** Struktur, Auswahl, Regler, Styling und Cache für alle Sektionen.
 - **F-IDs:** F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 · **Abh.:** 02, 03, 07
 - **Ersetzte Altteile:** `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `dashboard/layout_data.load_active_assets`; angepasst `core/dashboard_adapter.py` (Altimporte, `lru_cache`, Filter `active_flag`), `dashboard/layout_data.load_slider_values` (→ `dashboard/components/sliders.py`), `PerformanceTableStyler`, `app.py`.
-- **Dateien:** `app.py`, `dashboard/layout.py`, `dashboard/sections/` (Gerüst), `dashboard/components/tables.py`, `sliders.py`, `dashboard/styles/table_styles.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`, `sql/dashboard/` (`v_asset_names`, `v_returns`, `v_latest_price`).
+- **Dateien:** `app.py`, `dashboard/layout.py`, `dashboard/sections/` (Gerüst: `header.py`, `market.py`, `placeholders.py` für Portfolio/Technical/Backtesting bis AP 14/15), `dashboard/components/tables.py`, `sliders.py`, `dashboard/styles/table_styles.py`, `dashboard/figures.py`, `core/dashboard_adapter.py`, `db/repositories/pipeline_runs.py`, `sql/dashboard/` (`v_returns`, `v_latest_price`; `v_asset_names` entfällt, Entscheidung O5).
+- **Entscheidungen (2026-12-20):** O1 Datenstand im Kopf als „Datenstand: TT.MM.JJJJ · Forecast: TT.MM.JJJJ“ (nur Datum, Ortszeit); O2 Market nutzt bereits Auswahl, Cache, Regler und Tabellenfabrik, Kennzahlen und Figuren-Umbau in AP 13; O3 Gerüst der übrigen Sektionen mit Reglern; O4 Cache je Asset mit `run_id`, Sperre gegen parallele Callbacks; O5 Anzeigename im Adapter statt View `v_asset_names`; O6 Styling-Mechanismus vollständig, Konfigurationseinträge der übrigen Tabellen in AP 13–15; O7 `create_app(settings)`, `app.run`.
 - **Optimierungen:** keine über Q9/Q17i hinaus.
 - **Tests:** U Cache: gleiche `run_id` → Treffer, neue `run_id` → einmal neu laden, laufende/fehlgeschlagene Läufe ändern nichts; U Anzeigename mit Ersatzregel und Leerzeichen; U gespeicherte Auswahl gegen vorhandene Assets abgeglichen, Benchmark nicht auswählbar; U Regler-Umrechnung mit `TZ` westlich von UTC (Q20f); U Styling: Stufen halboffen, 0 neutral, Heatbar proportional, Spalten aus `port_keys` (Q20e); M Gerüst.
-- **Abnahme:** Dashboard startet mit Auswahl, Reglern und Cache; neuer Datenlauf ohne Neustart sichtbar. **Vor der Umsetzung zu entscheiden:** optionale Anzeige des Datenstands (F-12.16, Q9a).
+- **Abnahme:** Dashboard startet mit Auswahl, Reglern und Cache; neuer Datenlauf ohne Neustart sichtbar; Datenstand im Kopf (F-12.16, entschieden O1).
 - **Risiken:** gering.
 
 ### AP 13 – Market-Sektion · Größe S

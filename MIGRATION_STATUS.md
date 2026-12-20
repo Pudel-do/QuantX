@@ -102,7 +102,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 10 | ML-Kern und Modellkonfigurationen | F-07.01–F-07.06, F-07.08, F-09.01 | `ForecastModeling.merge_features`/`data_cleaning`/`filter_model_featuers`/`get_feature_scaler` | ✅ | `pytest` 342 grün (2026-12-19, inkl. `slow` und R gegen `main`); vom Nutzer abgenommen 2026-12-19 (Commit `d34b77d`) |
 | 11a | Bewertung, Versionen, Auswahl, Forecast-Pipeline | F-07.09, F-07.10 (ohne `--tune`), F-08.01, F-08.02, F-08.05, F-09.02–F-09.07, F-09.09, F-09.10 | `ForecastModeling.model_building`/`model_backtesting`, Refit/Bewertung in `OneStepLSTM`, `get_best_modelid`, `FileAdapter.save_model`/`load_model`, Ordner `models/` (manuell, M6) | ✅ | `pytest` 372 grün (2026-12-19, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-19 (Commit `4b89cfd`) |
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
-| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | 🔄 | in Vorbereitung (2026-12-20); Entscheidungen O1–O7 offen |
+| 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | 🧪 | `pytest` 475 grün (2026-12-20, inkl. `slow`); Abnahme durch den Nutzer offen |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ⏳ | – |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ⏳ | – |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
@@ -950,19 +950,66 @@ Position und kumulierte Renditen mit den Fenstern aus `main` stimmen mit `moving
 
 **Abnahme (Nutzer, 2026-12-20):** abgenommen. Checkliste Schritte 1–8 geprüft; die Prüfabfrage zu `model_configs`/`model_versions` bestätigt je getuntem Ticker zwei Bewertungsversionen und einen aktiven Full-Fit der Version mit dem kleineren RMSE. Das erneute Tuning nach der Korrektur vom 2026-12-20 führt der Nutzer später selbst aus. Commit durch den Nutzer.
 
-**Nächster Schritt:** Umsetzung von AP 12 (Dashboard-Grundgerüst) nach Entscheidung über O1–O7 (Abschnitt „AP 12 – Dashboard-Grundgerüst“ unten).
+**Nächster Schritt:** AP 12 (siehe unten).
 
-### AP 12 – Dashboard-Grundgerüst · 🔄 in Vorbereitung (2026-12-20)
+### AP 12 – Dashboard-Grundgerüst · 🧪 umgesetzt 2026-12-20, Abnahme offen
 
-Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP 12), 6; FUNCTION_MATRIX F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 und Kap. 4; PROJECT_ANALYSIS Q9/9a, Q16, Q17f–Q17i, Q20e, Q20f, 9.7; Quellcode `app.py`, `dashboard/`, `core/dashboard_adapter.py`, `db/repositories/pipeline_runs.py`; Stilarten aus `main:core/dashboard_adapter.py:67-110, 1199-1441`. Keine Umsetzung, solange die Forecast-Pipeline des Nutzers läuft.
+Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP 12), 6; FUNCTION_MATRIX F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 und Kap. 4; PROJECT_ANALYSIS Q9/9a, Q16, Q17f–Q17i, Q20e, Q20f, 9.7; Quellcode `app.py`, `dashboard/`, `core/dashboard_adapter.py`, `db/repositories/pipeline_runs.py`; Stilarten aus `main:core/dashboard_adapter.py:67-110, 1199-1441`.
 
-**Offene Entscheidungen (Empfehlung jeweils zuerst):**
-- O1 Anzeige Datenstand (F-12.16, Q9a; laut Steckbrief vor der Umsetzung zu entscheiden): Zeile im Kopf mit `finished_at` des letzten erfolgreichen Laufs je Pipeline (Daten, Forecast), in Ortszeit angezeigt; gelesen mit derselben Abfrage wie der Cache-Schlüssel.
-- O2 Market in AP 12: Die bestehende Market-Sektion zieht nach `dashboard/sections/market.py` und nutzt bereits Auswahl, Cache, Regler und Tabellenfabrik; Kennzahlen, Benchmark und Figuren-Umbau bleiben in AP 13.
-- O3 Gerüst der Sektionen Portfolio, Technical, Backtesting: Überschrift, Regler (Portfolio, Technical) mit Zeitraumanzeige und Hinweis auf AP 14/15.
-- O4 Cache: ein Cache im Dashboard-Adapter (`get(Schlüssel, Lader)`, je Asset), vor jedem Zugriff `PipelineRunRepository.latest_success()`; neue `run_id` leert den Cache; Sperre gegen parallele Callbacks.
-- O5 Views: `v_returns` (Renditen mit `ticker`, `benchmark_flag`, ohne Asset-Filter) und `v_latest_price` (neueste Zeile je Asset, `close`, Datum; Verbraucher AP 14). `v_asset_names` entfällt: Der Anzeigename hängt von `display_name_field` ab und wird mit Ersatzregel im Adapter aufgelöst (Q16 „an genau einer Stelle“); eine View wäre nur eine Kopie von `assets`.
-- O6 Styling: Tabellenfabrik, Stilarten (divergierend, Heatbar, Volatilität) mit S1–S7, Konfigurationsmechanismus und Registrierfunktion in AP 12; Konfigurationseintrag zunächst nur für die Market-Tabelle, die übrigen vier Einträge mit ihren Tabellen in AP 13–15 (Spaltennamen entstehen erst dort).
-- O7 `app.py`: `create_app(settings)` mit Layout als Funktion; `app.run` statt des veralteten `app.run_server` (Dash 2.17.1).
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-20, jeweils Empfehlung; O1 ergänzt):**
+1. O1 Anzeige Datenstand (F-12.16, Q9a): Zeile im Kopf „Datenstand: TT.MM.JJJJ · Forecast: TT.MM.JJJJ“ aus `finished_at` des letzten erfolgreichen Laufs je Pipeline. **Ergänzung des Nutzers:** nur das Datum (Ortszeit), keine Uhrzeit; Bezeichnung „Datenstand“ statt „Daten“. Ohne erfolgreichen Lauf „–“.
+2. O2 Market in AP 12: Die Market-Sektion zieht nach `dashboard/sections/market.py` und nutzt Auswahl, Cache, Regler und Tabellenfabrik. Kennzahlen (Altformeln aus `misc.utils`), Benchmark-Vergleich und Figuren-Umbau bleiben in AP 13.
+3. O3 Gerüst der Sektionen Portfolio, Technical, Backtesting: Überschrift, Regler (Portfolio, Technical) mit Zeitraumanzeige, Hinweis „Inhalt folgt in AP 14/15“.
+4. O4 Cache: `DataCache` im Dashboard-Adapter (`get(Schlüssel, Lader)`, Einträge je Asset bzw. je Datenart); vor jedem Zugriff `latest_success()` über beide Pipelines; neue `run_id` leert den Cache; `RLock` gegen parallele Callbacks.
+5. O5 Views: `v_returns` und `v_latest_price`; `v_asset_names` entfällt (Anzeigename hängt von `display_name_field` ab, Auflösung mit Ersatzregel an genau einer Stelle im Adapter, Q16).
+6. O6 Styling: Tabellenfabrik, Stilarten mit S1–S7, Konfigurationsmechanismus und Registrierfunktion; Konfigurationseintrag zunächst nur für die Market-Tabelle, die übrigen vier mit ihren Tabellen in AP 13–15.
+7. O7 `app.py`: `create_app(settings)` mit Layout als Funktion; `app.run` statt des veralteten `app.run_server` (Dash 2.17.1).
 
-**Technischer Befund für die Tests:** `time.tzset` fehlt unter Windows. Der U-Test zur Zeitzone (Q20f) läuft daher als Unterprozess mit `TZ=EST5EDT`; geprüft: In diesem Unterprozess verschiebt `datetime.fromtimestamp` den 2024-03-01 auf den 2024-02-29, die UTC-Umrechnung nicht.
+**Aufbau:** `app.py` → `create_app(settings)` erzeugt einen `DashboardAdapter`, setzt `app.layout = lambda: create_layout(adapter)` (Layout bei jedem Laden der Seite, Q9/Q20f) und registriert die Callbacks je Sektion. Kopf (`header`) → Market → Portfolio → Technical → Backtesting.
+
+**Geänderte und neue Dateien:**
+- neu `sql/dashboard/06_v_returns.sql` (Renditen aller Assets mit `ticker`, `benchmark_flag`, ohne Asset-Filter), `07_v_latest_price.sql` (neueste Zeile mit `close` je Asset, `price_date`; Assets ohne Kurs fehlen; Verbraucher AP 14).
+- `core/dashboard_adapter.py` neu aufgebaut: `display_name` (Ersatzregel, Leerzeichen), `unique_labels` (gleiche Namen erhalten den Ticker als Zusatz), `reconcile_selection`, `local_date`, `DataCache`, `DashboardAdapter` (`assets`, `selectable_assets`, `reconcile`, `labels`, `data_status`, `date_range`, `returns`, `cumulative_returns`, `performance_rows`, `correlation`). Daten über den Ticker geschlüsselt; keine Figuren mehr im Adapter (E-04); entfernt: Importe `rename_*`, `calculate_returns`, `cumulate_returns`, `get_future_returns`, `PortfolioGenerator`, `lru_cache`, Filter `active_flag`.
+- `db/repositories/pipeline_runs.py`: + `latest_success_finished_at(pipeline)`.
+- neu `dashboard/sections/header.py` (Titel, Datenstand, globale Auswahl `asset_selection`, Speicher `asset_selection_store` mit `storage_type="local"`, ein Callback für Auswahlfeld und Speicher über `selection_update`), `market.py` (ersetzt `dashboard/callbacks.py`), `placeholders.py` (Gerüst Portfolio, Technical, Backtesting; die Sektionen erhalten in AP 14/15 eigene Module nach E-03).
+- neu `dashboard/components/sliders.py` (`date_to_ts`/`ts_to_date` in UTC, `slider_config`, `build_range_slider`, `is_at_data_edge` für Q20c, `register_period_display`; ersetzt `layout_data.load_slider_values`), `dashboard/components/tables.py` (Tabellenfabrik, Formate `percent_signed`/`percent`/`number`, Tooltip „Farbskala relativ zu den Werten der Tabelle“ bei relativen Skalen).
+- `dashboard/styles/table_styles.py` neu aufgebaut (ersetzt `PerformanceTableStyler`): `diverging`, `volatility`, `abs_scale` (Korrelation), `heatbar`; `TABLE_CONFIG`, `resolve_columns` (Schlüssel aus `constant.json["dashboard"]`, `@port_keys`), `build_styles`, `register_table_styling` (Eingang `derived_viewport_data`, damit `row_index` der Heatbar zur sichtbaren Seite passt). Grenzen in Festkomma, äußerste Stufen nach außen offen, Korrelation ohne `||`-Bedingungen (je Stufe ein Eintrag für positive und negative Werte).
+- neu `dashboard/figures.py` (Figuren der Market-Sektion unverändert aus dem Adapter herausgelöst, `empty_figure`).
+- `dashboard/layout.py`: `create_layout(adapter)`, `register_callbacks(app, adapter)`.
+- `app.py`: `create_app(settings)`, `app.run`, Übergabe der Konfiguration aus `main`.
+- Tests: neu `tests/unit/test_dashboard_adapter.py`, `test_dashboard_sliders.py`, `test_table_styles.py`, `tests/integration/test_dashboard.py`.
+- Doku: MIGRATION_PLAN (AP 12: Views, Sektionsgerüst), FUNCTION_MATRIX (F-12.16, F-13.01), dieser Status.
+
+**Darstellung der Market-Tabelle (S6):** Werte werden ungerundet als Anteile geliefert und in der Tabelle formatiert: Renditen in Prozent mit Vorzeichen, Volatilität in Prozent. Die Volatilität stammt bis AP 13 aus der Altformel (`sqrt(std · 252)`, Q2); die Korrektur folgt mit `core/metrics.py` in AP 13.
+
+**Ersetzte Altteile (funktional, gelöscht in AP 16):** `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `dashboard/layout_data.load_active_assets`, `dashboard/layout_data.load_slider_values` (→ `components/sliders.py`), `dashboard/callbacks.py` (→ `sections/market.py`). Angepasst im AP: `core/dashboard_adapter.py`, `PerformanceTableStyler` (→ `table_styles.py`), `app.py`. `dashboard/callbacks.py` und `dashboard/layout_data.py` liegen unverändert und ungenutzt bis AP 16.
+
+**Optimierungen:** keine über Q9/Q17i hinaus (wie Steckbrief).
+
+**Tests (2026-12-20):** `pytest` → 475 bestanden (51 neu), inkl. `slow` und `regression`.
+- U: Anzeigename (Feld, Ersatzregel, Leerzeichen), eindeutige Beschriftung; Auswahlabgleich (ohne Speicher alle, unbekannte entfallen, leere Auswahl bleibt, neue Assets nicht ergänzt, Benchmark nicht auswählbar); Abgleich Auswahlfeld ↔ Speicher; Cache (Treffer, einmaliges Neuladen bei neuer Version, ohne erfolgreichen Lauf); Datum des Datenstands in UTC-5 (Unterprozess, `TZ=EST5EDT`) und Text „Datenstand: … · Forecast: –“; Regler (Hin- und Rückweg auch an Sommerzeit-Tagen, Mitternacht UTC, UTC-5 im Unterprozess mit Nachweis der alten Verschiebung, Jahresmarken im Bereich, ohne Daten gesperrt, Reglerende am Datenrand); Styling (Konfiguration mit `port_keys`, unbekannte Schlüssel ignoriert; 0 und Werte nahe 0 neutral; jeder Wert in genau einer Stufe, Randwerte in der unteren Stufe; relative Skala; normale Schriftstärke; Volatilität Minimum/Maximum; Korrelation eine Farbe nach Betrag; Heatbar proportional und begrenzt; Grundstyles bleiben; Formate `+.2%`, `.2%`, `.2f`; Tooltip bei relativer Skala).
+- I: Views (`v_returns` ohne Filter mit Benchmark; `v_latest_price` neueste Zeile mit Kurs, Asset ohne Kurs fehlt); Beschriftung nach `display_name_field`; Auswahloptionen ohne Benchmark; Renditen je Ticker und Zeitraum; Wertebereich über alle Assets, ohne Renditen `None`; Cache schaltet nur nach erfolgreichem Lauf um (laufend/fehlgeschlagen ohne Wirkung, Forecast-Lauf schaltet um); Datenstand je Pipeline; Performance ungerundet; App-Layout mit Auswahl, Speicher (`local`), Datenstand und drei Reglern mit gleichem Bereich; neuer Lauf ohne Neustart im Layout sichtbar; Dash-Requests über den Flask-Testclient (Layout, 5 Callbacks ohne Zyklusfehler, Market-Callback mit Beschriftungen, Abgleich der gespeicherten Auswahl).
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 475 bestanden (etwa 8 Minuten).
+2. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success` (legt die Views `v_returns` und `v_latest_price` an).
+3. Prüfabfragen (schreibgeschützt):
+   ```sql
+   SELECT (SELECT COUNT(*) FROM v_returns) AS n_view, (SELECT COUNT(*) FROM return_features) AS n_table,
+          (SELECT COUNT(DISTINCT ticker) FROM v_returns) AS n_assets, (SELECT COUNT(*) FROM assets) AS n_assets_table;
+   ```
+   → `n_view` = `n_table`; `n_assets` = Zahl der Assets mit Renditen (einschließlich Benchmark).
+   ```sql
+   SELECT ticker, price_date, ROUND(close, 2) AS close FROM v_latest_price ORDER BY ticker;
+   ```
+   → je Asset genau eine Zeile mit dem letzten Handelstag; der Kurs entspricht `close` in `price_features` an diesem Tag.
+4. `.venv/Scripts/python.exe app.py` → M-Prüfpunkte im Browser:
+   - Kopf: „Datenstand: TT.MM.JJJJ · Forecast: TT.MM.JJJJ“ (Datum des letzten erfolgreichen Laufs je Pipeline, ohne Uhrzeit).
+   - Auswahlfeld „Assets“: Anzeigenamen (`short_name`), ohne die Benchmark `IWDA.L`; beim ersten Aufruf alle Assets ausgewählt.
+   - Ein Asset abwählen → Market-Grafik, Tabelle und Heatmap aktualisieren sich. Seite neu laden (F5) → Auswahl bleibt erhalten. Alle abwählen → Hinweis „Keine Daten für die Auswahl“, leere Tabelle.
+   - Drei Regler (Market, Portfolio, Technical) mit Jahresmarken und gleichem Bereich; Verschieben ändert die Zeitraumanzeige der jeweiligen Sektion, nur der Market-Regler ändert Grafiken.
+   - Market-Tabelle: Renditen in Prozent mit Vorzeichen (z. B. `+12.34%`), Volatilität in Prozent; Färbung rot/grün in Stufen, Werte nahe 0 ungefärbt, Schrift in gefärbten Zellen nicht fett; Tooltip am Spaltenkopf „Farbskala relativ zu den Werten der Tabelle“; Zebra-Streifen bleiben sichtbar.
+   - Sektionen Portfolio, Technical, Backtesting mit Hinweis „Inhalt folgt in AP 14/15“.
+5. Neuer Datenstand ohne Neustart: Dashboard offen lassen, `run_pipeline.py` oder `run_forecast_pipeline.py` ausführen, danach die Seite neu laden → in der Konsole des Dashboards erscheint „Dashboard cache: new data version …, cache cleared“; ein geänderter Datenstand bzw. Forecast-Tag ist im Kopf sichtbar.
+
+**Nächster Schritt:** Abnahme von AP 12 durch den Nutzer, danach Commit durch den Nutzer. Anschließend AP 13 (Market-Sektion) in einer neuen Sitzung vorbereiten. Einstieg nach Abschnitt 1 (Liste ab Phase 5).

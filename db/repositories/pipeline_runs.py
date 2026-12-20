@@ -57,6 +57,14 @@ class PipelineRunRepository:
             value = conn.execute(text(sql), params).scalar_one()
         return None if value is None else int(value)
 
+    def latest_success_finished_at(self, pipeline: str) -> str | None:
+        """`finished_at` (UTC-Text) des letzten erfolgreichen Laufs einer Pipeline, sonst None
+        (Anzeige Datenstand, F-12.16, Q9a)."""
+        with get_engine().connect() as conn:
+            return conn.execute(text(
+                "SELECT finished_at FROM pipeline_runs WHERE pipeline = :p AND status = 'success' "
+                "ORDER BY run_id DESC LIMIT 1"), {"p": pipeline}).scalar()
+
     def latest_run(self, pipeline: str) -> tuple[int, str] | None:
         """Neuester Lauf einer Pipeline als (`run_id`, `status`), sonst None (M4)."""
         with get_engine().connect() as conn:

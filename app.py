@@ -3,39 +3,31 @@ import webbrowser
 
 from dash import Dash
 
+URL = "http://127.0.0.1:8050/"
 
-def create_app():
-    from dashboard.layout import create_layout
-    from dashboard.callbacks import register_market_callbacks
+
+def create_app(settings):
+    """Dashboard mit Layout als Funktion (F-12.01, Q9): ein neuer Datenstand wird beim Neuladen
+    der Seite sichtbar, ohne Neustart. Das Dashboard liest nur (Q5a)."""
     from core.dashboard_adapter import DashboardAdapter
-    from dashboard.styles.table_styles import PerformanceTableStyler
+    from dashboard.layout import create_layout, register_callbacks
 
-    app = Dash(
-        __name__,
-        suppress_callback_exceptions=True
-    )
+    adapter = DashboardAdapter(settings)
+    app = Dash(__name__, suppress_callback_exceptions=True)
     app.title = "Financial Dashboard"
-    app.layout = create_layout()
-
-    register_market_callbacks(
-        app,
-        DashboardAdapter(),
-        PerformanceTableStyler()
-    )
-
+    app.layout = lambda: create_layout(adapter)
+    register_callbacks(app, adapter)
     return app
 
 
 def run(app, debug=True):
 
     def run_dash():
-        app.run_server(
-            debug=debug,
-            use_reloader=False
-        )
+        app.run(debug=debug, use_reloader=False)
+
     dash_thread = threading.Thread(target=run_dash)
     dash_thread.start()
-    webbrowser.open_new("http://127.0.0.1:8050/")
+    webbrowser.open_new(URL)
 
 
 def main(debug=True):
@@ -47,9 +39,9 @@ def main(debug=True):
 
     load_dotenv()
     setup_logging()
-    load_settings()  # Übergabe an das Dashboard folgt mit AP 12
+    settings = load_settings()
 
-    app = create_app()
+    app = create_app(settings)
     run(app, debug=debug)
 
 

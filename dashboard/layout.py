@@ -1,67 +1,27 @@
-from dash import html, dcc, dash_table
-from dashboard.layout_data import (
-    load_active_assets,
-    load_slider_values
-)
+"""Layout des Dashboards (F-12.01, F-12.02; AP 12).
 
-def create_layout():
-    return html.Div(
-        children=[
-            html.H1("📊 Financial Dashboard", style={"textAlign": "center"}),
+`create_layout` wird bei jedem Laden der Seite aufgerufen (Layout als Funktion): Auswahlliste,
+Datenstand und Wertebereich der Regler entsprechen damit nach einem neuen Pipeline-Lauf dem
+aktuellen Stand, ohne Neustart (Q9, Q20f).
+"""
 
-            html.P(" ", style={'margin': '60px 0'}),
-            html.H2("Market Analysis"),
-            build_market_section(),
-            html.Hr(),
+from dash import html
 
-            html.P(" ", style={'margin': '60px 0'}),
-            html.H2("Portfolio Analysis"),
-            build_portfolio_section(),
-            html.Hr()
-        ]
-    )
+from dashboard.sections import header, market, placeholders
 
-def build_market_section():
-    cfg = load_slider_values()
-    
-    return html.Div(
-        [   
-            dcc.RangeSlider(
-                id="return_slider",
-                min=cfg.get("min"),
-                max=cfg.get("max"),
-                value=cfg.get("value"),
-                marks=cfg.get("marks"),
-                step=cfg.get("step"),
-                allowCross=False
-            ),
 
-            dcc.Graph(id="cum_returns"),
+def create_layout(adapter) -> html.Div:
+    divider = [html.P(" ", style={"margin": "60px 0"})]
+    return html.Div([
+        header.layout(adapter),
+        *divider, market.layout(adapter), html.Hr(),
+        *divider, placeholders.layout(adapter, "portfolio"), html.Hr(),
+        *divider, placeholders.layout(adapter, "technical"), html.Hr(),
+        *divider, placeholders.layout(adapter, "backtesting"), html.Hr(),
+    ], style={"padding": "0 24px"})
 
-            html.Div(
-                id="performance_annotation",
-                style={
-                    "fontWeight": "bold",
-                    "marginBottom": "6px",
-                    "fontSize": "14px"
-                }
-            ),
 
-            html.P(" ", style={'margin': '40px 0'}),
-            
-            dash_table.DataTable(
-                id="performance_table",
-                page_size=10,
-                style_cell={"textAlign": "left"},
-                style_header={"fontWeight": "bold"},
-            ),
-
-            html.P(" ", style={'margin': '40px 0'}),
-
-            dcc.Graph(id="corr_heatmap")
-            
-        ]
-    )
-
-def build_portfolio_section():
-    pass
+def register_callbacks(app, adapter) -> None:
+    header.register(app, adapter)
+    market.register(app, adapter)
+    placeholders.register(app)
