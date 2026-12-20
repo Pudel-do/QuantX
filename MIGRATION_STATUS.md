@@ -104,7 +104,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
-| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ✅ | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `74c51f7`); Nachtrag N1–N5: `pytest` 555 grün, abgenommen 2026-12-20; Nachtrag N6/N7: `pytest` 560 grün, Abnahme offen |
+| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ✅ | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `74c51f7`); Nachtrag N1–N5: `pytest` 555 grün, abgenommen 2026-12-20; Nachtrag N6/N7: `pytest` 560 grün, abgenommen 2026-12-20 (Commit `5d40b0c`) |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
 
@@ -1183,7 +1183,7 @@ Anpassungswünsche des Nutzers nach der Abnahme von AP 14, vor AP 15.
 
 **Abnahme (Nutzer, 2026-12-20):** Nachtrag N1–N5 abgenommen, Checkliste geprüft.
 
-#### Nachtrag N6 und N7 · 🧪 umgesetzt, Abnahme offen (2026-12-20)
+#### Nachtrag N6 und N7 · ✅ abgenommen 2026-12-20 (Commit `5d40b0c`)
 
 **Entscheidung (Nutzer, 2026-12-20):** N6 Alle Gewichte in „Weight store for selected portfolios“ (`weight_table`) und „Long Positions“ (`long_positions`, Optimal und Actual Weight) werden mit einer Nachkommastelle in Prozent angezeigt (z. B. 33.3%). Nur Anzeige; gerechnet wird weiter ungerundet (Q20d). Die übrigen Prozentspalten (Volatilität in den Performance-Tabellen) bleiben bei zwei Stellen.
 
@@ -1203,3 +1203,7 @@ Anpassungswünsche des Nutzers nach der Abnahme von AP 14, vor AP 15.
 1. `.venv/Scripts/python.exe -m pytest` → 560 bestanden.
 2. `.venv/Scripts/python.exe app.py` → In „Weight store for selected portfolios“ und „Long Positions“ erscheinen alle Gewichte mit einer Nachkommastelle (z. B. 33.3%); Balken unverändert; Kurs, Betrag und Stückzahl unverändert; Volatilität in der Performance-Tabelle weiter mit zwei Stellen.
 3. N7: MINIMUM VARIANCE und CUSTOM WEIGHTS einblenden, die angezeigten Min-Varianz-Gewichte aus der Gewichtstabelle als Custom Weights eingeben → beide Zeilen der Performance-Tabelle identisch, Linien deckungsgleich, Long-Positionen beider Typen gleich. Ebenso mit MAXIMUM SHARPE RATIO.
+
+**Abnahme (Nutzer, 2026-12-20):** Nachtrag N6 und N7 abgenommen, Checkliste geprüft, Commit `5d40b0c`.
+
+**Nächster Schritt:** AP 15 (Technical und Backtesting), Vorbereitung in einer neuen Sitzung nach Abschnitt 1.
