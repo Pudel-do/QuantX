@@ -5,13 +5,18 @@ Bedienelemente und ids wie `main:core/dashboard_adapter.py:187-251`; Rechnung im
 - `portfolio_constituents` bietet nur die Assets der globalen Auswahl an (F-12.07); neu gewählte
   Assets kommen als Bestandteil hinzu, abgewählte Bestandteile bleiben abgewählt.
 - Custom Weights im Speicher der Seite (`dcc.Store` ohne `storage_type`, U4), Umverteilung über
-  `core.portfolio.update_custom_weights`; Eingaben mit Anzeigenamen, neue Bestandteile mit 0.
+  `core.portfolio.next_custom_weights`; Eingaben mit Anzeigenamen, neue Bestandteile mit 0.
+  Nachtrag: Eingabe mit bis zu 3 Nachkommastellen (N2); gültige Stände je Zusammensetzung im
+  Speicher `custom_weights_history`, beim Wiederhinzufügen vollständig wiederhergestellt (N3);
+  Validierungsmeldung nur bei gewähltem CUSTOM WEIGHTS in Typ-Checkliste oder Long Positions (N4).
+  Nachtrag N5: Eingabe und Meldung in Prozent (40 statt 0,4); gespeichert und gerechnet wird weiter
+  mit Anteilen, Umrechnung nur hier. 3 Nachkommastellen beim Anteil (N2) = 1 Stelle in Prozent.
 - Ohne Bestandteile leere Ausgaben für alle Elemente (A-20).
 """
 
 from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
 
-from core.portfolio import check_custom_weights, update_custom_weights
+from core.portfolio import WEIGHT_DECIMALS, check_custom_weights, next_custom_weights
 from dashboard.components.sliders import (build_range_slider, is_at_data_edge, register_period_display,
                                           slider_dates)
 from dashboard.components.tables import build_table, table_columns
@@ -22,13 +27,14 @@ from dashboard.styles.table_styles import TABLE_CONFIG, register_table_styling, 
 SLIDER_ID = "portfolio_slider"
 CONSTITUENTS_ID = "portfolio_constituents"
 STORE_ID = "custom_weights_store"
+HISTORY_ID = "custom_weights_history"  # gültige Stände je Zusammensetzung (N3)
 INPUT_TYPE = "weight_input"
 PERFORMANCE_TABLE = "portfolio_performance_table"  # T2
 WEIGHT_TABLE = "weight_table"
 POSITION_TABLE = "long_positions"
 SPACER = {"margin": "40px 0"}
 NOTE_STYLE = {"color": "#5d6d7e", "fontStyle": "italic", "margin": "2px 0"}
-INPUT_DECIMALS = 4
+PERCENT_DECIMALS = WEIGHT_DECIMALS - 2  # 0,001 als Anteil = 0,1 % (N5)
 
 
 def _specs(adapter, table_id):
@@ -44,27 +50,44 @@ def constituents_update(selection, options, value) -> tuple[list[dict], list[str
     return selection, [t for t in selection if t in kept or t not in known]
 
 
+def to_percent(weight) -> float:
+    """Anteil → Prozentwert der Anzeige (0,4 → 40.0), gerundet auf `PERCENT_DECIMALS` (N5)."""
+    return round(float(weight) * 100, PERCENT_DECIMALS)
+
+
+def from_percent(value):
+    """Eingabe in Prozent → Anteil (40 → 0,4); leere oder ungültige Eingaben unverändert, sie
+    behandelt `next_custom_weights` (als 0)."""
+    try:
+        return float(value) / 100 if value is not None else None
+    except (TypeError, ValueError):
+        return value
+
+
 def weight_inputs(weights: dict, labels: dict) -> list:
-    """Eingabefelder der Custom Weights wie `main` (0–1, Schritt 0,01, debounce)."""
+    """Eingabefelder der Custom Weights wie `main` (debounce), in Prozent 0–100 mit höchstens einer
+    Nachkommastelle (N2, N5)."""
     return [html.Div([
         html.Label(f"{labels.get(t, t)} weight:"),
-        dcc.Input(id={"type": INPUT_TYPE, "ticker": t}, type="number", min=0, max=1, step=0.01,
-                  value=round(float(w), INPUT_DECIMALS), debounce=True,
+        dcc.Input(id={"type": INPUT_TYPE, "ticker": t}, type="number", min=0, max=100,
+                  step=10 ** -PERCENT_DECIMALS, value=to_percent(w), debounce=True,
                   style={"width": "110px", "marginLeft": "6px"}),
+        html.Span("%", style={"marginLeft": "4px"}),
     ], style={"marginBottom": "6px", "display": "flex", "alignItems": "center"})
         for t, w in weights.items()]
 
 
-def validation_message(weights: dict, constituents) -> tuple[str, dict]:
-    """Validierungsanzeige der Custom Weights mit den Texten aus `main`."""
-    if not constituents:
+def validation_message(weights: dict, constituents, custom_selected: bool = True) -> tuple[str, dict]:
+    """Validierungsanzeige der Custom Weights mit den Texten aus `main`; nur wenn CUSTOM WEIGHTS
+    gewählt ist (N4)."""
+    if not constituents or not custom_selected:
         return "", {"display": "none"}
     check = check_custom_weights(weights, constituents)
     if check.valid:
         return "✔️ Valid Custom Weights", {"color": "green", "fontWeight": "bold"}
     if check.state == "empty":
         return "⚠️ No Custom Weights given", {"color": "red", "fontWeight": "bold"}
-    return (f"⚠️ Actual sum of Custom Weights: {check.total:.2f} \n Delta: {check.deviation:+.2f}",
+    return (f"⚠️ Actual sum of Custom Weights: {check.total:.1%} \n Delta: {check.deviation:+.1%}",
             {"color": "red", "fontWeight": "bold"})
 
 
@@ -81,6 +104,7 @@ def layout(adapter) -> html.Div:
         html.Div(id="weights_container"),
         html.Div(id="weights_validation_message"),
         dcc.Store(id=STORE_ID, data={}),  # Speicher der Seite (U4)
+        dcc.Store(id=HISTORY_ID, data={}),
         html.P(),
         html.H3("Select portfolio type"),
         dcc.Checklist(id="portfolio_checklist", options=types, value=types[:1], inline=True),
@@ -114,23 +138,27 @@ def register(app, adapter) -> None:
         labels = adapter.labels(tickers)
         return [{"label": labels[t], "value": t} for t in tickers], chosen
 
-    @app.callback(Output(STORE_ID, "data"), Output("weights_container", "children"),
+    @app.callback(Output(STORE_ID, "data"), Output(HISTORY_ID, "data"), Output("weights_container", "children"),
                   Input(CONSTITUENTS_ID, "value"),
                   Input({"type": INPUT_TYPE, "ticker": ALL}, "value"),
                   State({"type": INPUT_TYPE, "ticker": ALL}, "id"),
-                  State(STORE_ID, "data"))
-    def _update_custom_weights(constituents, values, ids, stored):
-        inputs = {i["ticker"]: v for i, v in zip(ids or [], values or [])}
-        weights = update_custom_weights(stored, inputs, constituents)
+                  State(STORE_ID, "data"), State(HISTORY_ID, "data"))
+    def _update_custom_weights(constituents, values, ids, stored, history):
+        inputs = {i["ticker"]: from_percent(v) for i, v in zip(ids or [], values or [])}
+        weights, history = next_custom_weights(stored, history, inputs, constituents)
         if ctx.triggered_id in (None, CONSTITUENTS_ID):
-            return weights, weight_inputs(weights, adapter.labels(weights))
-        return weights, no_update
+            return weights, history, weight_inputs(weights, adapter.labels(weights))
+        return weights, history, no_update
+
+    custom_key = adapter.port_keys["custom"]
 
     @app.callback(Output("weights_validation_message", "children"),
                   Output("weights_validation_message", "style"),
-                  Input(STORE_ID, "data"), Input(CONSTITUENTS_ID, "value"))
-    def _validate_custom_weights(weights, constituents):
-        return validation_message(weights, constituents)
+                  Input(STORE_ID, "data"), Input(CONSTITUENTS_ID, "value"),
+                  Input("portfolio_checklist", "value"), Input("portfolio_dropdown", "value"))
+    def _validate_custom_weights(weights, constituents, shown_types, position_type):
+        selected = custom_key in (shown_types or []) or position_type == custom_key
+        return validation_message(weights, constituents, selected)
 
     @app.callback(Output("portfolio_performances", "figure"), Output(PERFORMANCE_TABLE, "data"),
                   Output(WEIGHT_TABLE, "data"), Output(WEIGHT_TABLE, "columns"),

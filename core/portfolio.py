@@ -14,7 +14,13 @@ Regeln:
 - Zukunftsrenditen (Q20c): Schritt 1 = ln(F₁ / Ist-Kurs am `as_of_date`), danach ln(Fₖ / Fₖ₋₁);
   nur `target_date` nach dem Fensterende; Assets ohne Prognose tragen 0 bei (keine Umverteilung).
 - Custom Weights (Q20d, F-11.05): Umverteilung wie `main`; gültig nur bei Summe innerhalb 0,001,
-  keine automatische Normierung.
+  keine automatische Normierung. Nachtrag (N2, N3): Gewichte auf höchstens 3 Nachkommastellen
+  gerundet, Summe 1 bleibt dabei erhalten; beim Wiederhinzufügen eines Bestandteils wird der zuletzt
+  gültige Stand dieser Zusammensetzung vollständig wiederhergestellt.
+- Nachtrag N7: Die optimierten Gewichte werden vor jeder Verwendung (Rendite, Kennzahlen,
+  Long-Positionen, Zukunft) wie die Custom Weights auf 0,1 % gerundet (`rounded_portfolio_weights`).
+  Gleiche angezeigte Gewichte ergeben damit für alle Portfoliotypen die gleichen Kennzahlen. Die
+  Optimierer selbst liefern weiter ungerundete Gewichte.
 """
 
 import logging
@@ -31,6 +37,7 @@ from core.metrics import (TRADING_DAYS, annualized_return, annualized_vola, corr
 log = logging.getLogger(__name__)
 
 WEIGHT_TOLERANCE = 0.001  # Summe der Custom Weights (F-11.05)
+WEIGHT_DECIMALS = 3  # Nachkommastellen der Custom Weights (N2)
 _EPS = 1e-12
 
 # Spalten der Ergebnisse; die Anzeigenamen setzt der Dashboard-Adapter (constant.json).
@@ -278,3 +285,52 @@ def check_custom_weights(stored: dict | None, constituents) -> CustomWeightCheck
     else:
         state = "invalid"
     return CustomWeightCheck(state, total, deviation, weights)
+
+
+def round_weights(weights: dict, decimals: int = WEIGHT_DECIMALS) -> dict:
+    """Gewichte auf `decimals` Stellen runden (N2). Ist die Summe vor dem Runden 1 (z. B. nach der
+    Umverteilung), geht die Rundungsdifferenz auf das größte Gewicht, damit die Summe genau 1 bleibt
+    (6 × 1/6 → 0,167 · 5 + 0,165 statt 6 × 0,167 = 1,002)."""
+    rounded = {t: round(float(w), decimals) for t, w in weights.items()}
+    if rounded and abs(sum(float(w) for w in weights.values()) - 1.0) < 1e-9:
+        delta = round(1.0 - sum(rounded.values()), decimals)
+        if delta:
+            largest = max(rounded, key=rounded.get)
+            rounded[largest] = round(rounded[largest] + delta, decimals)
+    return rounded
+
+
+def composition_key(constituents) -> str:
+    """Schlüssel einer Zusammensetzung unabhängig von der Reihenfolge (N3)."""
+    return "|".join(sorted(dict.fromkeys(constituents or [])))
+
+
+def next_custom_weights(stored: dict | None, history: dict | None, inputs: dict | None,
+                        constituents) -> tuple[dict, dict]:
+    """Neuer Stand der Custom Weights und der gespeicherten Stände je Zusammensetzung (N2, N3).
+
+    - Kommt ein Bestandteil hinzu und gibt es für die neue Zusammensetzung einen gespeicherten
+      gültigen Stand, wird dieser vollständig wiederhergestellt (Entscheidung N3 (b)).
+    - Sonst wie `main` (`update_custom_weights`): Entfernen verteilt das Gewicht gleichmäßig,
+      neue Bestandteile starten mit 0; anschließend Rundung nach `round_weights`.
+    - Jeder gültige Stand (Summe innerhalb 0,001) wird für seine Zusammensetzung gespeichert.
+    """
+    constituents = list(dict.fromkeys(constituents or []))
+    history = dict(history or {})
+    key = composition_key(constituents)
+    added = set(constituents) - set(stored or {})
+    if constituents and added and key in history:
+        weights = {t: float(history[key].get(t, 0.0)) for t in constituents}
+    else:
+        weights = round_weights(update_custom_weights(stored, inputs, constituents))
+    if constituents and check_custom_weights(weights, constituents).valid:
+        history[key] = dict(weights)
+    return weights, history
+
+
+def rounded_portfolio_weights(weights: pd.Series, decimals: int = WEIGHT_DECIMALS) -> pd.Series:
+    """Optimierte Gewichte auf die Genauigkeit der Custom Weights runden (N7): negative Reste von
+    SLSQP auf 0, auf Summe 1 normiert, dann `round_weights` (Summe bleibt genau 1)."""
+    clipped = pd.Series(weights, dtype=float).clip(lower=0.0)
+    normalized = clipped / clipped.sum()
+    return pd.Series(round_weights(normalized.to_dict(), decimals), dtype=float).reindex(clipped.index)

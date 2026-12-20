@@ -51,11 +51,11 @@ TABLE_CONFIG = {
         "bench_corr": ("number", "abs_scale"),
     },
     "weight_table": {
-        PORT_KEYS: ("percent", "heatbar"),
+        PORT_KEYS: ("percent_1", "heatbar"),  # Gewichte mit einer Nachkommastelle (N6)
     },
     "long_positions": {
-        "opt_weight": ("percent", "heatbar"),
-        "act_weight": ("percent", "heatbar"),
+        "opt_weight": ("percent_1", "heatbar"),
+        "act_weight": ("percent_1", "heatbar"),
         "long_pos": ("integer", None),
         "amount": ("number", None),
         "price": ("number", None),

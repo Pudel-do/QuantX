@@ -8,7 +8,7 @@ from pathlib import Path
 
 from dash import no_update
 
-from core.dashboard_adapter import (DataCache, display_name, local_date, reconcile_selection,
+from core.dashboard_adapter import (DataCache, display_name, local_datetime, reconcile_selection,
                                     unique_labels)
 from dashboard.sections.header import SELECTION_ID, SELECTION_STORE_ID, data_status_text, selection_update
 
@@ -121,12 +121,13 @@ def test_cache_without_any_successful_run():
 
 # --- Datenstand -------------------------------------------------------------------------------
 
-def test_local_date_converts_utc_to_local_date():
-    code = ("from core.dashboard_adapter import local_date; "
-            "print(local_date('2026-12-20 03:00:00'), local_date('2026-12-20 12:00:00'))")
-    assert run_in_timezone("EST5EDT", code) == "19.12.2026 20.12.2026"
-    assert local_date(None) is None and local_date("") is None
+def test_local_datetime_converts_utc_to_local_time():
+    code = ("from core.dashboard_adapter import local_datetime; "
+            "print(local_datetime('2026-12-20 03:00:00'), '|', local_datetime('2026-12-20 12:05:59'))")
+    assert run_in_timezone("EST5EDT", code) == "19.12.2026 22:00 | 20.12.2026 07:05"
+    assert local_datetime(None) is None and local_datetime("") is None
 
 
 def test_data_status_text_uses_label_datenstand():
-    assert data_status_text({"data": "20.12.2026", "forecast": None}) == "Datenstand: 20.12.2026 · Forecast: –"
+    assert data_status_text({"data": "20.12.2026 14:35", "forecast": None}) == \
+        "Datenstand: 20.12.2026 14:35 · Forecast: –"

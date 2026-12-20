@@ -104,7 +104,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 11b | Tuning, Aufbewahrung, Wartung | F-01.06, F-07.07, F-08.04, F-09.08 | `OneStepLSTM.hyperparameter_tuning`/`_build_model_hp`, `create_in_pred_fig`/`plot_to_image` (ersetzt durch Views, Q5c-Nachtrag), Parameter `use_hp_tuning` | ✅ | `pytest` 424 grün (2026-12-20, inkl. `slow`; Korrektur Tuning-Warnungen); vom Nutzer abgenommen 2026-12-20 (Commit durch den Nutzer) |
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
-| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | 🧪 | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); Abnahme durch den Nutzer offen |
+| 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ✅ | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `74c51f7`); Nachtrag N1–N5: `pytest` 555 grün, abgenommen 2026-12-20; Nachtrag N6/N7: `pytest` 560 grün, Abnahme offen |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
 
@@ -1070,7 +1070,7 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 13); 
 
 **Nächster Schritt:** AP 14 (siehe unten).
 
-### AP 14 – Portfolio · 🧪 umgesetzt, Abnahme offen (2026-12-20)
+### AP 14 – Portfolio · ✅ abgenommen 2026-12-20 (Commit `74c51f7`)
 
 Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 14, Vorgabe `portfolio_performance_table`); FUNCTION_MATRIX F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08, A-01, A-08, A-19, A-20, A-22–A-25; PROJECT_ANALYSIS Q20a–Q20d, Q18e, Q17h; Altlogik `main:core/portfolio_generator.py`, `main:core/dashboard_adapter.py:187-251, 700-1026, 1142-1158`, `main:config/constant.json`; Referenzdaten `data/processed/portfolio_long_position.pkl`, `portfolio_performance.csv`, `data/raw/stock_returns.csv`; vorhandene Views `v_latest_price` (AP 12), `v_latest_future_forecast` (AP 11a).
 
@@ -1146,3 +1146,60 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 14, V
    FROM v_latest_future_forecast f JOIN assets a USING (asset_id) GROUP BY a.ticker, f.as_of_date;
    ```
    → Assets mit `as_of_date` vor dem letzten Renditetag erscheinen im Hinweis „Ältere Prognosen“.
+
+**Abnahme (Nutzer, 2026-12-20):** abgenommen, Checkliste geprüft, Commit `74c51f7`.
+
+#### Nachtrag zu AP 12 und AP 14 (N1–N5) · ✅ abgenommen 2026-12-20
+
+Anpassungswünsche des Nutzers nach der Abnahme von AP 14, vor AP 15.
+
+**Entscheidungen (Nutzer, 2026-12-20):**
+1. N1 Datenstand und Forecast im Kopf mit Uhrzeit: „Datenstand: TT.MM.JJJJ hh:mm · Forecast: TT.MM.JJJJ hh:mm“ in Ortszeit. Ändert O1 aus AP 12 (dort nur Datum).
+2. N2 Custom Weights mit höchstens 3 Nachkommastellen (weniger Stellen möglich). Schrittweite der Eingabe 0,001; Eingaben mit mehr Stellen werden auf 3 Stellen gerundet gespeichert und angezeigt. Nach einer Umverteilung geht die Rundungsdifferenz auf das größte Gewicht, damit die Summe genau 1 bleibt (z. B. 6 × 1/6 → 5 × 0,167 + 0,165).
+3. N3 Wiederhinzufügen eines Bestandteils: Der zuletzt gültige Stand (Summe innerhalb 0,001) dieser Zusammensetzung wird vollständig wiederhergestellt, Variante (b). Änderungen an den übrigen Gewichten während der Abwahl gehen dabei verloren. Das Entfernen mit gleichmäßiger Verteilung des Deltas bleibt wie in `main`. Ohne gespeicherten Stand starten neue Bestandteile wie bisher mit 0. Die Stände liegen im Speicher der Seite (wie U4) und sind nach dem Neuladen leer.
+4. N4 Die Validierungsmeldung der Custom Weights erscheint nur, wenn CUSTOM WEIGHTS in der Typ-Checkliste oder im Auswahlfeld der Long Positions gewählt ist (gleiche Regel wie der Hinweis unter der Grafik). Die Eingabefelder bleiben sichtbar.
+5. N5 (Nutzer, nach Prüfung von N1–N4) Custom Weights in Prozent: Eingabe 0–100 (z. B. 40 statt 0,4) mit „%“ neben dem Feld; Summe und Delta der Warnung in Prozent („⚠️ Actual sum of Custom Weights: 120.0% · Delta: -20.0%“), ebenso der Hinweis unter der Grafik („Summe 120.0 % statt 100 % (Toleranz 0,1 %)“). Gespeichert und gerechnet wird weiter mit Anteilen; die Umrechnung erfolgt nur in der Sektion. Die Genauigkeit aus N2 (3 Nachkommastellen des Anteils) entspricht einer Nachkommastelle in Prozent (Schrittweite 0,1); die Toleranz 0,001 entspricht 0,1 %.
+
+**Geänderte Dateien:**
+- `core/dashboard_adapter.py`: `local_date` → `local_datetime` (Format `TT.MM.JJJJ hh:mm`, N1).
+- `dashboard/sections/header.py`: Docstring (N1).
+- `core/portfolio.py`: neu `WEIGHT_DECIMALS`, `round_weights` (N2), `composition_key`, `next_custom_weights` (N3); `update_custom_weights` unverändert (Umverteilung wie `main`).
+- `dashboard/sections/portfolio.py`: Eingabe in Prozent mit Schrittweite 0,1 (N2, N5; `to_percent`, `from_percent`, `PERCENT_DECIMALS`), Warnung in Prozent (N5); neuer Speicher `custom_weights_history`, Callback über `next_custom_weights` (N3); Validierungsmeldung abhängig von Typ-Checkliste und Long-Positions-Auswahl (N4).
+- `core/dashboard_adapter.py`: Hinweis zur ungültigen Custom-Summe in Prozent (N5).
+- Tests: `tests/unit/test_portfolio.py` (Rundung mit fester Summe, Eingaben ohne erzwungene Summe, Wiederherstellen über mehrere Schritte, Variante (b) nach Zwischenänderung, ungültige Stände nicht gespeichert), `tests/unit/test_dashboard_portfolio_section.py` (Umrechnung Prozent/Anteil, Eingabe 0–100 mit einer Stelle, Warnung in Prozent, Meldung nur bei Custom), `tests/unit/test_dashboard_adapter.py` (Uhrzeit in Ortszeit, Zeitzone EST5EDT), `tests/integration/test_dashboard.py` (Umbenennung), `tests/integration/test_dashboard_portfolio.py` (Speicher `custom_weights_history`, Eingaben in Prozent, Wiederherstellen im Callback, Meldung je Auswahl, Hinweis in Prozent).
+- Doku: MIGRATION_PLAN (AP 12 O1, AP 14 Nachtrag), FUNCTION_MATRIX (F-11.05, F-12.16), dieser Status.
+
+**Tests (2026-12-20):** `pytest` → 555 bestanden (8 neu), inkl. `slow` und `regression`; der Vergleich der Umverteilung mit dem Callback aus `main` ist unverändert grün.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 555 bestanden.
+2. `.venv/Scripts/python.exe app.py` → M-Prüfpunkte:
+   - Kopf: „Datenstand: TT.MM.JJJJ hh:mm · Forecast: TT.MM.JJJJ hh:mm“; die Uhrzeit entspricht dem Ende des letzten erfolgreichen Laufs in Ortszeit.
+   - Custom Weights in Prozent mit „%“ neben dem Feld: 40 und 12,5 lassen sich ohne Markierung eingeben; 12,345 wird nach Enter bzw. Verlassen des Feldes als 12,3 angezeigt.
+   - Ungültige Summe (z. B. 70 + 50) mit gewähltem CUSTOM WEIGHTS → „⚠️ Actual sum of Custom Weights: 120.0% · Delta: -20.0%“; Hinweis unter der Grafik „Summe 120.0 % statt 100 %“.
+   - Bei sechs Bestandteilen mit gültiger Summe einen entfernen und danach weitere, bis die Gewichte ungleichmäßige Werte haben: Die Summe bleibt gültig („✔️ Valid Custom Weights“, wenn CUSTOM WEIGHTS gewählt ist).
+   - Gewichte z. B. 50 · 30 · 20 eingeben → den dritten Bestandteil abwählen (60 · 40) → wieder hinzufügen → 50 · 30 · 20. Das gilt auch, wenn die beiden übrigen Gewichte in der Zwischenzeit geändert wurden.
+   - CUSTOM WEIGHTS weder in der Typ-Checkliste noch bei den Long Positions gewählt → keine Validierungsmeldung, auch bei ungültiger Summe; CUSTOM WEIGHTS in einem der beiden gewählt → Meldung erscheint.
+
+**Abnahme (Nutzer, 2026-12-20):** Nachtrag N1–N5 abgenommen, Checkliste geprüft.
+
+#### Nachtrag N6 und N7 · 🧪 umgesetzt, Abnahme offen (2026-12-20)
+
+**Entscheidung (Nutzer, 2026-12-20):** N6 Alle Gewichte in „Weight store for selected portfolios“ (`weight_table`) und „Long Positions“ (`long_positions`, Optimal und Actual Weight) werden mit einer Nachkommastelle in Prozent angezeigt (z. B. 33.3%). Nur Anzeige; gerechnet wird weiter ungerundet (Q20d). Die übrigen Prozentspalten (Volatilität in den Performance-Tabellen) bleiben bei zwei Stellen.
+
+**Entscheidung (Nutzer, 2026-12-20):** N7 Custom Weights werden in Prozent mit höchstens einer Nachkommastelle eingegeben (N2/N5). Gleiche Gewichte mit einer Nachkommastelle sollen für alle Portfoliotypen genau gleiche Kennzahlen ergeben. **Befund:** Bisher rechneten Min-Varianz und Max-Sharpe mit den ungerundeten Gewichten des Optimierers (Q20d (d), A-25: Rundung nur in der Anzeige), Custom mit den eingegebenen 0,1-%-Werten. Daher wichen die Kennzahlen bei gleich angezeigten Gewichten leicht ab. **Umsetzung:** Die optimierten Gewichte werden vor jeder Verwendung (Portfoliorendite, Kennzahlen, Long-Positionen, tatsächliche Gewichte, Zukunftslinie, Gewichtstabelle) auf 0,1 % gerundet: negative SLSQP-Reste auf 0, auf Summe 1 normiert, Rundungsdifferenz auf das größte Gewicht wie bei den Custom Weights (N2). Die Optimierer liefern weiter ungerundete Gewichte; der R-Vergleich mit `main` prüft diese unverändert. Folge: Die optimierten Portfolios weichen je Gewicht um höchstens 0,05 Prozentpunkte vom exakten Optimum ab. Das ändert Q20d (d) für die optimierten Gewichte.
+
+**Geänderte Dateien:**
+- `dashboard/components/tables.py`: neues Format `percent_1` (Prozent, eine Nachkommastelle, fehlende Werte „–“).
+- `dashboard/styles/table_styles.py`: `weight_table` (alle Typen) und `long_positions` (Optimal Weight, Actual Weight) mit `percent_1`.
+- `core/portfolio.py`: neu `rounded_portfolio_weights` (N7).
+- `core/dashboard_adapter.py`: optimierte Gewichte über `rounded_portfolio_weights` (N7).
+- Tests: `tests/unit/test_table_styles.py` (Format `.1%`, Gewichtsspalten beider Tabellen mit `percent_1`); `tests/unit/test_portfolio.py` (Rundung mit Summe 1 und Abstand ≤ 0,001 zum Optimum, Abschneiden negativer Reste, gleiche Gewichte → identische Kennzahlen); `tests/integration/test_dashboard_portfolio.py` (Custom mit den angezeigten Min-Varianz-Gewichten → identische Kennzahlen; Gegenprobe ohne Rundung schlägt fehl).
+- Doku: MIGRATION_PLAN (AP 14 Nachtrag), FUNCTION_MATRIX (F-10.03, F-10.04, F-12.08, A-25), dieser Status.
+
+**Tests (2026-12-20):** `pytest` → 560 bestanden (5 neu), inkl. `slow` und `regression`.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 560 bestanden.
+2. `.venv/Scripts/python.exe app.py` → In „Weight store for selected portfolios“ und „Long Positions“ erscheinen alle Gewichte mit einer Nachkommastelle (z. B. 33.3%); Balken unverändert; Kurs, Betrag und Stückzahl unverändert; Volatilität in der Performance-Tabelle weiter mit zwei Stellen.
+3. N7: MINIMUM VARIANCE und CUSTOM WEIGHTS einblenden, die angezeigten Min-Varianz-Gewichte aus der Gewichtstabelle als Custom Weights eingeben → beide Zeilen der Performance-Tabelle identisch, Linien deckungsgleich, Long-Positionen beider Typen gleich. Ebenso mit MAXIMUM SHARPE RATIO.

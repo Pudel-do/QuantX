@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from sqlalchemy import text
 
-from core.dashboard_adapter import DashboardAdapter, local_date
+from core.dashboard_adapter import DashboardAdapter, local_datetime
 from db.repositories.pipeline_runs import PipelineRunRepository
 
 DATES = pd.bdate_range("2024-01-01", periods=10).strftime("%Y-%m-%d")
@@ -121,10 +121,10 @@ def test_cache_switches_only_after_successful_run(db, adapter):
 
 
 def test_data_status_per_pipeline(db, adapter):
-    assert adapter.data_status() == {"data": local_date("2026-12-20 10:00:00"), "forecast": None}
+    assert adapter.data_status() == {"data": local_datetime("2026-12-20 10:00:00"), "forecast": None}
     add_run(db, "forecast", "success", finished_at="2026-12-21 08:00:00")
-    assert adapter.data_status() == {"data": local_date("2026-12-20 10:00:00"),
-                                     "forecast": local_date("2026-12-21 08:00:00")}
+    assert adapter.data_status() == {"data": local_datetime("2026-12-20 10:00:00"),
+                                     "forecast": local_datetime("2026-12-21 08:00:00")}
 
 
 def test_performance_rows_unrounded_with_labels(adapter, settings):
@@ -194,7 +194,7 @@ def test_app_layout_with_selection_sliders_and_data_status(db, settings):
             "portfolio_slider", "technical_slider", "stock_performance_table"} <= set(ids)
     assert ids["asset_selection_store"].storage_type == "local"
     assert [o["value"] for o in ids["asset_selection"].options] == ["MSFT", "NFLX"]
-    assert ids["data_status"].children == f"Datenstand: {local_date('2026-12-20 10:00:00')} · Forecast: –"
+    assert ids["data_status"].children == f"Datenstand: {local_datetime('2026-12-20 10:00:00')} · Forecast: –"
     sliders = [ids[s] for s in ("market_slider", "portfolio_slider", "technical_slider")]
     assert all((s.min, s.max) == (sliders[0].min, sliders[0].max) for s in sliders)
 

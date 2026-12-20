@@ -33,7 +33,7 @@ import pandas as pd
 from core.metrics import annualized_return, annualized_vola, correlation, cumulate_returns, total_return
 from core.portfolio import (check_custom_weights, common_window, forecast_weight_share, future_returns,
                             long_positions, max_sharpe_weights, min_variance_weights, performance,
-                            portfolio_returns)
+                            portfolio_returns, rounded_portfolio_weights)
 from db.repositories.pipeline_runs import PipelineRunRepository
 from misc.schema_utils import read_sql
 
@@ -71,12 +71,12 @@ def reconcile_selection(stored, available: list[str]) -> list[str]:
     return list(dict.fromkeys(t for t in stored if t in allowed))
 
 
-def local_date(finished_at) -> str | None:
-    """`finished_at` (UTC-Text 'YYYY-MM-DD HH:MM:SS') → Datum in Ortszeit 'TT.MM.JJJJ' (O1)."""
+def local_datetime(finished_at) -> str | None:
+    """`finished_at` (UTC-Text 'YYYY-MM-DD HH:MM:SS') → Ortszeit 'TT.MM.JJJJ hh:mm' (O1, Nachtrag N1)."""
     if not finished_at:
         return None
     utc = datetime.strptime(str(finished_at)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    return utc.astimezone().strftime("%d.%m.%Y")
+    return utc.astimezone().strftime("%d.%m.%Y %H:%M")
 
 
 class DataCache:
@@ -172,9 +172,9 @@ class DashboardAdapter:
 
     # Datenstand und Zeitraum
     def data_status(self) -> dict[str, str | None]:
-        """Datum des letzten erfolgreichen Laufs je Pipeline in Ortszeit (F-12.16, O1)."""
+        """Datum und Uhrzeit des letzten erfolgreichen Laufs je Pipeline in Ortszeit (F-12.16, O1, N1)."""
         return self.cache.get(("data_status",), lambda: {
-            p: local_date(self.runs.latest_success_finished_at(p)) for p in ("data", "forecast")})
+            p: local_datetime(self.runs.latest_success_finished_at(p)) for p in ("data", "forecast")})
 
     def date_range(self) -> tuple[str, str] | None:
         """Frühestes und spätestes Datum der Renditen über alle Assets (Wertebereich der Regler)."""
@@ -282,19 +282,20 @@ class DashboardAdapter:
             view.notes.append(f"Gemeinsames Fenster ab {window.start:%Y-%m-%d}, bestimmt durch "
                               f"{labels[window.limiting]} (spätester erster Handelstag).")
 
-        # Gewichte je Typ (Q20d): ausgeblendete Typen mit Hinweis
+        # Gewichte je Typ (Q20d): ausgeblendete Typen mit Hinweis; optimierte Gewichte auf 0,1 %
+        # gerundet wie die Custom Weights (N7)
         optimal = {}
         for key, result in ((keys["min_var"], min_variance_weights(window.returns)),
                             (keys["max_sharpe"], max_sharpe_weights(window.returns, self.risk_free_rate))):
             if result.success:
-                optimal[key] = result.weights
+                optimal[key] = rounded_portfolio_weights(result.weights)
             else:
                 view.notes.append(f"{key}: Optimierung fehlgeschlagen ({result.message}), Typ ausgeblendet.")
         custom = check_custom_weights(custom_weights, tickers)
         if custom.valid:
             optimal[keys["custom"]] = custom.weights
         elif keys["custom"] in (shown_types or []) or position_type == keys["custom"]:
-            view.notes.append(f"{keys['custom']}: Summe {custom.total:.3f} statt 1 (Toleranz 0,001), "
+            view.notes.append(f"{keys['custom']}: Summe {custom.total * 100:.1f} % statt 100 % (Toleranz 0,1 %), "
                               "Typ ausgeblendet.")
 
         # Long-Positionen und tatsächliche Gewichte (F-11.02, U3)

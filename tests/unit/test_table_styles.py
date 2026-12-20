@@ -64,6 +64,9 @@ def test_portfolio_table_styles(constants):
     assert "EQUAL WEIGHTS" not in constants["port_keys"].values()                 # Q20a
     positions = {s.label: s for s in resolve_columns(TABLE_CONFIG["long_positions"], constants)}
     assert positions[c["act_weight"]].style == "heatbar" and positions[c["long_pos"]].fmt == "integer"
+    # N6: alle Gewichte in Gewichtstabelle und Long Positions mit einer Nachkommastelle
+    assert all(s.fmt == "percent_1" for s in weights)
+    assert positions[c["opt_weight"]].fmt == positions[c["act_weight"]].fmt == "percent_1"
 
 
 def test_table_factory_text_column():
@@ -153,7 +156,7 @@ def test_table_factory_formats_and_relative_hint():
     assert table.style_data_conditional == base_styles()
 
 
-@pytest.mark.parametrize("fmt, specifier", [("percent_signed", "+.2%"), ("percent", ".2%"), ("number", ".2f")])
+@pytest.mark.parametrize("fmt, specifier", [("percent_signed", "+.2%"), ("percent", ".2%"), ("percent_1", ".1%"), ("number", ".2f")])
 def test_formats_show_percent_with_sign_and_numbers(fmt, specifier):
     assert FORMATS[fmt].to_plotly_json()["specifier"] == specifier
 

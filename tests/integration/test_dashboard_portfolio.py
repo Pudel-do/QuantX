@@ -100,6 +100,23 @@ def test_portfolio_future_line_from_actual_price(adapter):
     assert f"{CUSTOM} 60%" in share
 
 
+def test_custom_equal_to_displayed_min_var_gives_identical_metrics(adapter, settings):
+    """N7: Custom Weights = angezeigte Min-Varianz-Gewichte (eine Nachkommastelle in Prozent) →
+    gleiche Kennzahlen, gleiche Long-Positionen."""
+    c = settings.constants["dashboard"]
+    first = view(adapter, shown=(MIN_VAR,))
+    shown = {r[c["asset"]]: r[MIN_VAR] for r in first.weight_rows}
+    assert all(abs(round(w, 3) - w) < 1e-12 for w in shown.values())           # auf 0,1 % gerundet
+    entered = {"MSFT": float(f"{shown['Microsoft'] * 100:.1f}") / 100,             # Eingabe wie im Feld
+               "NFLX": float(f"{shown['Netflix'] * 100:.1f}") / 100}
+    from core.portfolio import next_custom_weights
+    custom, _ = next_custom_weights({"MSFT": 0.0, "NFLX": 0.0}, {}, entered, ["MSFT", "NFLX"])
+    v = view(adapter, shown=(MIN_VAR, CUSTOM), custom=custom)
+    rows = {r[c["asset"]]: r for r in v.performance_rows}
+    for column in (c["total_ret"], c["ann_mean_ret"], c["ann_vola"], c["sharpe_ratio"], c["bench_corr"]):
+        assert rows[MIN_VAR][column] == rows[CUSTOM][column]
+
+
 def test_portfolio_without_future_line(adapter):
     v = view(adapter, edge=False)
     assert v.future.empty and any("Reglerende" in n for n in v.notes)
@@ -149,7 +166,7 @@ def test_portfolio_without_constituents(adapter):
 def test_portfolio_invalid_custom_hidden(adapter):
     v = view(adapter, custom={"MSFT": 0.6, "NFLX": 0.6})
     assert CUSTOM not in v.weight_columns and CUSTOM not in v.history.columns
-    assert any(n.startswith(f"{CUSTOM}: Summe 1.200") for n in v.notes)
+    assert any(n.startswith(f"{CUSTOM}: Summe 120.0 % statt 100 %") for n in v.notes)
     v = view(adapter, shown=(MIN_VAR,), custom={})                      # Custom nicht gewählt
     assert not any(n.startswith(CUSTOM) for n in v.notes)
 
@@ -189,6 +206,7 @@ def test_portfolio_layout_and_callbacks(db, settings):
             "portfolio_checklist", "portfolio_dropdown", "portfolio_performance_table", "weight_table",
             "long_positions", "portfolio_notes"} <= set(ids)
     assert getattr(ids["custom_weights_store"], "storage_type", "memory") == "memory"   # U4
+    assert getattr(ids["custom_weights_history"], "storage_type", "memory") == "memory"   # N3
     assert ids["portfolio_checklist"].value == [MIN_VAR]
     assert ids["portfolio_checklist"].options == [MIN_VAR, MAX_SHARPE, CUSTOM]  # ohne `equal`
 
@@ -243,15 +261,53 @@ def test_custom_weights_redistributed_on_removal(db, settings):
 
     client = create_app(settings).server.test_client()
     ids = [{"type": "weight_input", "ticker": t} for t in ("MSFT", "NFLX", "AAPL")]
+    outputs = ["custom_weights_store.data", "custom_weights_history.data", "weights_container.children"]
+    stored = {"MSFT": 0.5, "NFLX": 0.2, "AAPL": 0.3}
+    history = {"AAPL|MSFT|NFLX": stored}
     response = post_callback(
-        client, ["custom_weights_store.data", "weights_container.children"],
+        client, outputs,
         [{"id": "portfolio_constituents", "property": "value", "value": ["MSFT", "NFLX"]},
-         [{"id": i, "property": "value", "value": v} for i, v in zip(ids, (0.5, 0.2, 0.3))]],
+         [{"id": i, "property": "value", "value": v} for i, v in zip(ids, (50, 20, 30))]],                     # Eingabe in Prozent (N5)
         ["portfolio_constituents.value"],
         [[{"id": i, "property": "id", "value": i} for i in ids],
-         {"id": "custom_weights_store", "property": "data", "value": {"MSFT": 0.5, "NFLX": 0.2, "AAPL": 0.3}}])
+         {"id": "custom_weights_store", "property": "data", "value": stored},
+         {"id": "custom_weights_history", "property": "data", "value": history}])
     result = response.get_json()["response"]
     assert result["custom_weights_store"]["data"] == pytest.approx({"MSFT": 0.65, "NFLX": 0.35})
+    assert result["custom_weights_history"]["data"]["MSFT|NFLX"] == pytest.approx({"MSFT": 0.65, "NFLX": 0.35})
     labels = [child["props"]["children"][0]["props"]["children"]
               for child in result["weights_container"]["children"]]
     assert labels == ["Microsoft weight:", "Netflix weight:"]
+
+    # N3 (b): AAPL wieder hinzufügen → alter Stand vollständig wiederhergestellt
+    ids = ids[:2]
+    response = post_callback(
+        client, outputs,
+        [{"id": "portfolio_constituents", "property": "value", "value": ["MSFT", "NFLX", "AAPL"]},
+         [{"id": i, "property": "value", "value": v} for i, v in zip(ids, (70, 30))]],
+        ["portfolio_constituents.value"],
+        [[{"id": i, "property": "id", "value": i} for i in ids],
+         {"id": "custom_weights_store", "property": "data", "value": {"MSFT": 0.7, "NFLX": 0.3}},
+         {"id": "custom_weights_history", "property": "data", "value": result["custom_weights_history"]["data"]}])
+    result = response.get_json()["response"]
+    assert result["custom_weights_store"]["data"] == stored
+
+
+def test_validation_message_only_with_custom_selected(db, settings):
+    from app import create_app
+
+    client = create_app(settings).server.test_client()
+    outputs = ["weights_validation_message.children", "weights_validation_message.style"]
+
+    def message(shown, position):
+        response = post_callback(client, outputs, [
+            {"id": "custom_weights_store", "property": "data", "value": {"MSFT": 0.7, "NFLX": 0.7}},
+            {"id": "portfolio_constituents", "property": "value", "value": ["MSFT", "NFLX"]},
+            {"id": "portfolio_checklist", "property": "value", "value": shown},
+            {"id": "portfolio_dropdown", "property": "value", "value": position}],
+            ["portfolio_checklist.value"])
+        return response.get_json()["response"]["weights_validation_message"]
+
+    assert message([MIN_VAR], MIN_VAR)["style"] == {"display": "none"}
+    assert message([MIN_VAR, CUSTOM], MIN_VAR)["children"].startswith("⚠️ Actual sum")
+    assert message([MIN_VAR], CUSTOM)["children"].startswith("⚠️ Actual sum")

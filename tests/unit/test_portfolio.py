@@ -11,9 +11,11 @@ import pytest
 
 import core.portfolio as portfolio
 from core.metrics import annualized_vola, portfolio_volatility, sharpe_ratio
-from core.portfolio import (check_custom_weights, common_window, forecast_weight_share, future_returns,
-                            long_positions, max_sharpe_weights, min_variance_weights, performance,
-                            portfolio_returns, update_custom_weights)
+from core.portfolio import (check_custom_weights, common_window, composition_key, forecast_weight_share,
+                            future_returns, long_positions, max_sharpe_weights, min_variance_weights,
+                            next_custom_weights, performance, portfolio_returns, round_weights,
+                            rounded_portfolio_weights,
+                            update_custom_weights)
 from tests.regression.legacy.portfolio_generator import update_custom_weights_store
 
 DATES = pd.bdate_range("2024-01-01", periods=300)
@@ -241,3 +243,83 @@ def test_custom_weight_check():
     assert invalid.state == "invalid"
     assert invalid.total == pytest.approx(1.2) and invalid.deviation == pytest.approx(-0.2)
     assert list(invalid.weights.index) == ["A", "B"]
+
+
+
+# --- Nachtrag N2, N3: Rundung und Wiederherstellen ---------------------------------------------
+
+def test_round_weights_keeps_sum_one_after_redistribution():
+    rounded = round_weights({t: 1 / 6 for t in "ABCDEF"})
+    assert all(len(f"{w:.10f}".rstrip("0").split(".")[1]) <= 3 for w in rounded.values())
+    assert sum(rounded.values()) == pytest.approx(1.0, abs=1e-12)
+    assert sorted(rounded.values()) == [0.165] + [0.167] * 5
+
+
+def test_round_weights_user_inputs_rounded_without_forcing_sum():
+    assert round_weights({"A": 0.12345, "B": 0.5}) == {"A": 0.123, "B": 0.5}   # Summe ≠ 1 bleibt
+    assert round_weights({"A": 0.2, "B": 0.8}) == {"A": 0.2, "B": 0.8}
+    assert round_weights({"A": 0.0, "B": 0.0}) == {"A": 0.0, "B": 0.0}
+    assert round_weights({}) == {}
+
+
+def step(state, inputs, constituents):
+    weights, history = next_custom_weights(state["weights"], state["history"], inputs, constituents)
+    state.update(weights=weights, history=history)
+    return weights
+
+
+def test_readded_constituent_restores_last_valid_weights():
+    state = {"weights": {}, "history": {}}
+    step(state, {}, ["A", "B", "C"])
+    assert step(state, {"A": 0.5, "B": 0.3, "C": 0.2}, ["A", "B", "C"]) == {"A": 0.5, "B": 0.3, "C": 0.2}
+    assert step(state, {}, ["A", "B"]) == pytest.approx({"A": 0.6, "B": 0.4})        # Umverteilung bleibt
+    assert step(state, {}, ["A"]) == pytest.approx({"A": 1.0})
+    assert step(state, {}, ["A", "B"]) == pytest.approx({"A": 0.6, "B": 0.4})        # Stand {A, B}
+    assert step(state, {}, ["C", "A", "B"]) == {"C": 0.2, "A": 0.5, "B": 0.3}        # Reihenfolge egal
+
+
+def test_readded_constituent_restores_old_state_after_interim_edit():
+    """Entscheidung N3 (b): Änderungen während der Abwahl gehen beim Wiederhinzufügen verloren."""
+    state = {"weights": {"A": 0.5, "B": 0.3, "C": 0.2},
+             "history": {composition_key(["A", "B", "C"]): {"A": 0.5, "B": 0.3, "C": 0.2}}}
+    step(state, {}, ["A", "B"])
+    assert step(state, {"A": 0.7, "B": 0.3}, ["A", "B"]) == {"A": 0.7, "B": 0.3}
+    assert step(state, {}, ["A", "B", "C"]) == {"A": 0.5, "B": 0.3, "C": 0.2}
+
+
+def test_invalid_states_not_stored_and_new_constituent_starts_at_zero():
+    state = {"weights": {}, "history": {}}
+    step(state, {}, ["A", "B"])
+    step(state, {"A": 0.7, "B": 0.7}, ["A", "B"])                                     # ungültig
+    assert state["history"] == {}
+    assert step(state, {}, ["A", "B", "D"]) == {"A": 0.7, "B": 0.7, "D": 0.0}          # ohne Stand wie main
+    assert step(state, {"A": 0.123456, "B": 0.876544, "D": 0}, ["A", "B", "D"]) == {"A": 0.123, "B": 0.877, "D": 0.0}
+    assert state["history"] == {"A|B|D": {"A": 0.123, "B": 0.877, "D": 0.0}}
+    assert next_custom_weights({"A": 1.0}, {"A": {"A": 1.0}}, {}, []) == ({}, {"A": {"A": 1.0}})
+
+
+
+# --- Nachtrag N7: optimierte Gewichte in der Genauigkeit der Custom Weights ---------------------
+
+def test_rounded_portfolio_weights_sum_one_and_three_decimals(rets):
+    raw = min_variance_weights(rets).weights
+    rounded = rounded_portfolio_weights(raw)
+    assert list(rounded.index) == list(raw.index)
+    assert rounded.sum() == pytest.approx(1.0, abs=1e-12)
+    assert (rounded == rounded.round(3)).all()
+    assert (rounded - raw).abs().max() <= 0.001 + 1e-12
+
+
+def test_rounded_portfolio_weights_clip_and_normalize():
+    rounded = rounded_portfolio_weights(pd.Series({"A": 0.3333334, "B": 0.6666671, "C": -1e-12}))
+    assert rounded.to_dict() == {"A": 0.333, "B": 0.667, "C": 0.0}
+
+
+def test_equal_rounded_weights_give_equal_performance(rets):
+    """N7: Custom mit den angezeigten Min-Varianz-Gewichten → identische Kennzahlen."""
+    min_var = rounded_portfolio_weights(min_variance_weights(rets).weights)
+    custom = check_custom_weights({t: float(f"{w * 100:.1f}") / 100 for t, w in min_var.items()}, list(rets.columns))
+    custom = pd.Series(round_weights(custom.weights.to_dict()))
+    port = pd.DataFrame({"MIN": portfolio_returns(rets, min_var), "CUSTOM": portfolio_returns(rets, custom)})
+    table = performance(port)
+    pd.testing.assert_series_equal(table.loc["MIN"], table.loc["CUSTOM"], check_names=False, atol=0, rtol=0)

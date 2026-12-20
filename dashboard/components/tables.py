@@ -16,6 +16,7 @@ MISSING = "–"
 FORMATS = {
     "percent_signed": Format(precision=2, scheme=Scheme.percentage, sign=Sign.positive, nully=MISSING),
     "percent": Format(precision=2, scheme=Scheme.percentage, nully=MISSING),
+    "percent_1": Format(precision=1, scheme=Scheme.percentage, nully=MISSING),  # Gewichte (N6)
     "number": Format(precision=2, scheme=Scheme.fixed, nully=MISSING),
     "integer": Format(precision=0, scheme=Scheme.fixed, nully=MISSING),
 }
