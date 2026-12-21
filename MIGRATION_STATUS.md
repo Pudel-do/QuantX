@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-20 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-21 · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -105,7 +105,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ✅ | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `74c51f7`); Nachtrag N1–N5: `pytest` 555 grün, abgenommen 2026-12-20; Nachtrag N6/N7: `pytest` 560 grün, abgenommen 2026-12-20 (Commit `5d40b0c`) |
-| 15 | Technical und Backtesting | F-12.09–F-12.14 | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py` | ⏳ | – |
+| 15 | Technical und Backtesting | F-12.09–F-12.14 (+ Darstellung F-08.04) | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py`, `dashboard/sections/placeholders.py` | 🧪 | `pytest` 591 grün (2026-12-21, inkl. `slow` und R); Nachtrag W1–W4 und FutureWarning: `pytest` 596 grün; Abnahme durch den Nutzer offen |
 | 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
 
 ---
@@ -1206,4 +1206,107 @@ Anpassungswünsche des Nutzers nach der Abnahme von AP 14, vor AP 15.
 
 **Abnahme (Nutzer, 2026-12-20):** Nachtrag N6 und N7 abgenommen, Checkliste geprüft, Commit `5d40b0c`.
 
-**Nächster Schritt:** AP 15 (Technical und Backtesting), Vorbereitung in einer neuen Sitzung nach Abschnitt 1.
+**Nächster Schritt:** AP 15 (siehe unten).
+
+### AP 15 – Technical und Backtesting · 🧪 umgesetzt, Abnahme durch den Nutzer offen
+
+Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP 15 mit Zusatz aus AP 11b), 6; FUNCTION_MATRIX F-12.09–F-12.14, F-08.04, F-08.05, A-02, A-07, A-14, A-21; PROJECT_ANALYSIS Q4/Q4c, Q5c-Nachtrag, Q7/Q7b/Q7c, Q10, Q11, Q17f, Q18d, Q19e, Q19i, Q20i; Quellcode `core/dashboard_adapter.py`, `core/strategy.py`, `core/metrics.py`, `dashboard/`, `sql/dashboard/`; Altlogik `main:core/dashboard_adapter.py:253-551, 609-677`.
+
+**Befunde:**
+- Views werden nur bei `reset-schema` neu angelegt (`CREATE VIEW IF NOT EXISTS`); neue Views entstehen beim nächsten Pipeline-Lauf. Deshalb wird keine bestehende View geändert.
+- `v_forecast_backtest` liefert `adj_close` und `close`, nicht die Zielspalte der Konfiguration.
+- Jeder Forecast-Lauf mit neuen Daten erzeugt eine eigene Prognose über `prediction_days` Schritte; die Prognosen überlappen sich (in `main` eine Prognose je Modell).
+- F-12.09/Q7b (nur aktives Modell) und der AP-11b-Nachtrag (Auswahl aller Modelle) ergänzen sich: Holdout mit Auswahl aller Bewertungsversionen, Out-of-Sample mit den Prognosen des jeweils aktiven Modells (nur das aktive Full-Fit-Modell schreibt `future`-Prognosen).
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-21: alle Empfehlungen übernommen):**
+1. V1 Technical-Asset (`tick_dropdown_analysis`) aus der globalen Auswahl ohne Benchmark; ein gewähltes Asset bleibt, solange es in der Auswahl steht, sonst das erste; leere Auswahl → leere Grafiken mit Hinweis.
+2. V2 Kursgrafik: Kurs nach `quote_id` mit `sma_opt_short/long`, Legende „SMA n Days“ aus `ma_strategy`; Gesamt- und ann. Rendite im Titel aus `daily_returns` im Reglerzeitraum über `core.metrics` (wie Market; in `main` ohne die Rendite des ersten Tages); ohne MA-Ergebnis nur Kurs mit Hinweis (A-07).
+3. V3 MA-Strategie: `core.strategy.backtest` über die gesamte Historie, Kumulierung ab 1 wie `main`, nur auf den Reglerzeitraum zugeschnitten; Position gestrichelt auf zweiter Achse; Titel „Trading strategy with out-performance of +x.x % (optimization period a → b)“ (Prozent statt Rohzahl).
+4. V4 Histogramm: Tagesrenditen über die gesamte Historie, unabhängig vom Regler.
+5. V5 Fundamentaldaten: `fundamentals` (EUR, `period = 'FY'`), Checkliste aus `constant.json`, gruppierte Balken je Berichtsdatum; ohne Daten bzw. NULL-Werte (kein Wechselkurs) mit Hinweis.
+6. V6 Stock-Infos: neue View `v_latest_stock_info`, Checkliste aus `data.stock_infos`, gruppierte Balken über die Assets der Auswahl, Stichtag im Hover, fehlender Wert ohne Balken (A-02).
+7. V7 Backtesting-Asset (`tick_dropdown_models`): globale Auswahl ohne Benchmark, nur Assets mit Bewertungsversionen oder Prognosen; sonst Hinweis.
+8. V8 Holdout: Mehrfachauswahl `checklist_models` mit allen Bewertungsversionen (neueste zuerst, ★ aktives Modell, RMSE in der Beschriftung), vorbelegt mit der Version des aktiven Modells (ohne aktives Modell die neueste); Grafik Ist (Zielspalte) gegen Prognose; `validation_table` je gewählter Version, Parameter (`definition`) als Tooltip.
+9. V9 Out-of-Sample: Mehrfachauswahl `forecast_runs` der Prognoseläufe, vorbelegt mit dem neuesten Lauf mit Ist-Kursen (sonst dem neuesten); Grafik mit Ist-Kurs ab dem frühesten gewählten `as_of_date`, Schritte mit Ist am h-ten Handelstag (A-18), spätere am `target_date`; `forecast_backtest_table` mit RMSE/MAE/MAPE je Lauf über `forecast_errors` (nicht gespeichert, Q7c) und Horizont (Q19i).
+10. V10 Ist-Spalte nach der Zielspalte der Konfiguration im Adapter (Abfrage `v_forecast_backtest` ⋈ `model_versions` ⋈ `model_configs`); bestehende Views unverändert.
+11. V11 Spaltennamen in `constant.json["dashboard"]`; RMSE/MAE als Zahl, MAPE in Prozent, n als ganze Zahl; keine Farbskala (wie `main`).
+12. V12 Module `dashboard/sections/technical.py` und `backtesting.py`; `dashboard/sections/placeholders.py` entfernt (in AP 12 entstanden, kein Altcode). Titel englisch wie `main`, Hinweise deutsch wie AP 14.
+13. V13 Zwei Schritte (Technical, Backtesting), eine Abnahme.
+
+**Geänderte und neue Dateien:**
+- neu `sql/dashboard/08_v_latest_stock_info.sql` (neuester Wert je Asset und Kennzahl mit `as_of_date`, V6).
+- `core/dashboard_adapter.py`: neu `TechnicalView`, `HoldoutView`, `ForecastBacktestView`; Technical: `_prices` (Kurse und `sma_opt_*` je Asset gecacht), `ma_strategy`, `technical_view`, `fundamentals_view`, `stock_infos_view`; Backtesting: `backtest_tickers`, `model_evaluations`, `model_options`, `holdout_view`, `_forecast_runs` (Zielspalte, V10), `forecast_run_options`, `forecast_backtest_view`; Einstellungen `fundamental_measures`, `stock_info_measures`, `prediction_days`.
+- `dashboard/figures.py`: neu `quote_ma_figure`, `ma_strategy_figure`, `return_histogram`, `fundamentals_figure`, `stock_infos_figure`, `holdout_figure`, `forecast_backtest_figure`.
+- neu `dashboard/sections/technical.py` (Auswahlhilfe `asset_dropdown_update`, 4 Callbacks plus Zeitraumanzeige), `dashboard/sections/backtesting.py` (4 Callbacks); `dashboard/layout.py` bindet beide ein; gelöscht `dashboard/sections/placeholders.py`.
+- `dashboard/styles/table_styles.py`: `TABLE_CONFIG` für `validation_table` und `forecast_backtest_table` (V11).
+- `config/constant.json`: Spaltennamen `model`, `config`, `origin`, `active`, `trained_at`, `data_end`, `horizon`, `eval_window`, `n_obs`, `rmse`, `mae`, `mape`, `forecast_date`.
+- Tests: neu `tests/unit/test_dashboard_technical_section.py`, `tests/integration/test_dashboard_technical.py`, `tests/integration/test_dashboard_backtesting.py`; angepasst `tests/integration/test_dashboard.py` (20 statt 12 Callbacks).
+- Doku: MIGRATION_PLAN (AP 15 Entscheidungen, View-Tabelle Kap. 2), FUNCTION_MATRIX (F-12.09, F-12.13, F-12.14), dieser Status.
+
+**Ersetzte Altteile (funktional, gelöscht in AP 16):** Technical- und Backtesting-Teil von `main:core/dashboard_adapter.py` (`_stock_section`, `_model_section`, `_register_callbacks_analysis` ohne Market, `_register_callbacks_backtesting`; Eingaben `moving_avg`, `opt_moving_avg`, `fundamentals`, `stock_infos`, `model_backtest`, `model_validation`, `models`), `misc/utils.create_in_pred_fig`/`plot_to_image` (Darstellung jetzt interaktiv, F-08.04). Im AP entfernt: `dashboard/sections/placeholders.py`. Ende der Einschränkung aus Regel 6: alle Sektionen vollständig.
+
+**Optimierungen:** keine (wie Steckbrief).
+
+**Tests (2026-12-21):** `pytest` → 591 bestanden (31 neu), inkl. `slow` und `regression`.
+- U (Sektion, Figuren): Asset-Auswahl behält das gewählte Asset bzw. nimmt das erste; Kursgrafik mit SMA-Legende und Renditen im Titel, ohne MA-Ergebnis nur Kurs; Strategie-Figur mit zweiter Achse und Titel mit Optimierungszeitraum, ohne Ergebnis Hinweis; Histogramm; Fundamentaldaten gruppiert bzw. Hinweis; Stock-Infos mit Stichtag im Hover; Holdout- und Out-of-Sample-Figur.
+- I Technical (Test-DB, Seed 15): Strategie über die gesamte Historie, nur zugeschnitten, gleich `backtest` + `cumulate_returns(start=1)` (Q20i); Kurs nach `quote_id` mit `sma_opt_*`; Titelrenditen gleich `core.metrics` auf `daily_returns` im Zeitraum (1e-12); Histogramm unabhängig vom Regler; Asset ohne MA-Ergebnis; Fundamentaldaten nur FY, Reihenfolge der Checkliste, NULL mit Hinweis, Asset ohne Daten; `v_latest_stock_info` neuester Wert je Asset und Kennzahl; Stock-Infos ohne Benchmark, fehlender Wert ohne Zeile; Dash-Callbacks.
+- I Backtesting (synthetische Konfigurationen, Versionen, Prognosen): nur Assets mit Modellen; alle Bewertungsversionen ohne Full-Fit, neueste zuerst, Vorbelegung aktives Modell bzw. neueste; Ist je Zielspalte (`adj_close`/`close`), Kennzahlen und Tooltip je Version; Version ohne Kennzahlen; Läufe neueste zuerst, Vorbelegung neuester Lauf mit Ist-Kursen; h-ter Handelstag bei fehlendem Handelstag (A-18), Ist nach Zielspalte `close` (V10), RMSE/MAE/MAPE gleich `forecast_errors` (1e-12); Lauf ohne Ist-Kurse mit Hinweis; abweichender Horizont gekennzeichnet (Q19i); Dash-Callbacks einschließlich Auswahl ohne Modell-Assets.
+- R: Strategie gegen `main` unverändert durch `tests/regression/test_strategy_reference.py` (AP 09) belegt.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 591 bestanden (etwa 8–11 Minuten).
+2. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success` (legt die View `v_latest_stock_info` an).
+3. Prüfabfrage (schreibgeschützt):
+   ```sql
+   SELECT ticker, measure, as_of_date, ROUND(value, 2) AS value FROM v_latest_stock_info ORDER BY ticker, measure;
+   ```
+   → je Asset und Kennzahl genau eine Zeile mit dem neuesten Stichtag (Benchmark enthalten, im Dashboard ausgeblendet).
+4. Laufende Instanz von `app.py` beenden (`netstat -ano | findstr :8050`), dann `.venv/Scripts/python.exe app.py` → M-Prüfpunkte:
+   - **Technical:** Auswahlfeld mit den Assets der globalen Auswahl (ohne `IWDA.L`); Asset wechseln → alle Grafiken folgen; ein Asset in der globalen Auswahl abwählen → verschwindet aus dem Auswahlfeld.
+   - Kursgrafik: Kurs und zwei SMA-Linien „SMA n Days“ (Fenster wie `SELECT * FROM ma_strategy`); Titel mit ann. und Gesamtrendite für den Reglerzeitraum; Regler verschieben → Titel und Ausschnitt ändern sich.
+   - MA-Strategie: Markt- und Strategierendite, Position gestrichelt (±1, linke Achse); Titel „… out-performance of +x.x% (optimization period … → …)“; nach Verschieben des Reglers beginnen die Linien nicht bei 1 (über die gesamte Historie berechnet, Q20i).
+   - Histogramm: ändert sich beim Verschieben des Reglers nicht.
+   - Fundamentals: Checkliste mit den 9 Kennzahlen, Balken je Berichtsjahr in EUR; ein ETF oder Asset ohne FMP-Daten → „Keine Fundamentaldaten für …“.
+   - Stock Infos: `trailingPE`/`forwardPE` als gruppierte Balken über die Assets der Auswahl; Hover zeigt „As of“.
+   - **Backtesting:** Auswahlfeld nur mit Assets, die Modelle haben (`forecast_flag`); Modellauswahl mit allen Bewertungsversionen, die Version des aktiven Modells mit ★ vorbelegt; weitere Versionen hinzufügen → zusätzliche Linien und Tabellenzeilen; Tooltip der Spalte „Model“ zeigt die Parameter.
+   - Out-of-Sample: Prognoseläufe wählbar, vorbelegt der neueste mit Ist-Kursen; Tabelle mit Horizont und RMSE/MAE/MAPE (bei einem Lauf ohne Ist-Kurse n = 0, Kennzahlen „–“ und Hinweis „Noch keine Ist-Kurse …“).
+5. Optional Plausibilität (schreibgeschützt):
+   ```sql
+   SELECT a.ticker, v.version_id, v.config_name, v.origin, v.rmse, v.is_selected
+   FROM v_model_evaluations v JOIN assets a USING (asset_id) ORDER BY a.ticker, v.trained_at DESC;
+   ```
+   → entspricht den Optionen der Modellauswahl (RMSE, ★ bei `is_selected = 1`).
+
+#### Nachtrag W1–W4 und Korrektur FutureWarning · 🧪 umgesetzt, Abnahme durch den Nutzer offen
+
+Anpassungswünsche des Nutzers nach der Prüfung von AP 15 (2026-12-21).
+
+**Entscheidungen (Nutzer, 2026-12-21):**
+1. W1 Kennzahlen und Datum aus den Titeln der Kursgrafik („Optimal Moving Averages – <Asset>“) und der Strategiegrafik („Trading Strategy – <Asset>“) entfernt; der Zeitraum steht in der Zeitraumbox. Die Kennzahlen stehen in einer Kennzahlenleiste (Kacheln) über der jeweiligen Grafik: Kursgrafik „Annualized mean return“ und „Total return“ (Reglerzeitraum); Strategiegrafik „Outperformance“, „Strategy return“ und „Market return“ aus `ma_strategy` mit Unterzeile „Optimierungszeitraum TT.MM.JJJJ – TT.MM.JJJJ (unabhängig vom Regler)“ (Q20i, Variante A des Vorschlags). Werte in Prozent mit Vorzeichen, Richtung zusätzlich als ▲/▼ in Grün/Rot, fehlende Werte „–“.
+2. W2 Die Strategiegrafik zeigt denselben Zeitraum wie die Kursgrafik (gemeinsamer x-Bereich = Kurstage im Reglerzeitraum), nicht erst ab der Verfügbarkeit beider SMAs.
+3. W3 Vor dem Strategiestart zeigt „Market Returns“ den Kurs relativ zum Tag vor der ersten Strategierendite (Kurs / Kurs(d0), dort genau 1; Nutzerwahl „normierte Marktlinie“ statt Kurs in EUR auf eigener Achse). Ab dem Start sind alle Werte unverändert wie `main` (R-Test AP 09); Position und Strategielinie beginnen am Strategiestart. Liegt der Start im Reglerzeitraum, erscheint der Hinweis „Strategie ab … verfügbar (SMA n erst ab dann definiert) …“.
+4. W4 Das Rendite-Histogramm folgt dem Zeitraumregler (ändert V4; F-12.12 Art „Anpassen“).
+
+**Korrektur FutureWarning (Befund des Nutzers):** `DashboardAdapter._forecast_runs` warf „Setting an item of incompatible dtype is deprecated“, wenn ein Asset noch keinen Prognoseschritt mit Ist-Kurs hat: `v_forecast_backtest` liefert dann keine Zeile, die Ist-Spalten sind nach dem Join `object` (nur None). Behoben durch explizite Umwandlung nach float vor der Zuweisung. Test: Asset ganz ohne Ist-Kurse mit FutureWarning als Fehler; Gegenprobe ohne Korrektur schlägt fehl.
+
+**Geänderte Dateien:**
+- neu `dashboard/components/kpis.py` (Kacheln `kpi_tile`, Zeile `kpi_row`, `signed_percent`, `direction_marker`).
+- `core/dashboard_adapter.py`: `TechnicalView` um `strategy_start`, `strategy_return`, `market_return`; neue reine Funktion `strategy_frame` (W2, W3); `ma_strategy` liest `strategy_return`/`market_return`; Histogramm-Renditen im Reglerzeitraum (W4); Hinweis zum Strategiestart; Umwandlung nach float in `_forecast_runs`.
+- `dashboard/figures.py`: `quote_ma_figure(view, label)` und `ma_strategy_figure(view, label)` mit Titel ohne Kennzahlen und Datum, gemeinsamer x-Bereich (`_period_range`).
+- `dashboard/sections/technical.py`: Kennzahlenleisten `quote_kpis` und `strategy_kpis` (Ausgaben `quote_kpis`, `strategy_kpis` im Grafik-Callback; Zahl der Callbacks unverändert 20).
+- Tests: `tests/unit/test_dashboard_technical_section.py` (Titel, x-Bereich, Kurs vor dem Start, Kacheln mit Vorzeichen, Markierung und Unterzeile, fehlende Werte), `tests/integration/test_dashboard_technical.py` (Strategie auf allen Kurstagen, Normierung vor dem Start mit 1 am Tag d0, Werte ab dem Start unverändert, Hinweis zum Strategiestart, Histogramm im Zeitraum, Kennzahlen aus `ma_strategy`, Dash-Callback mit Kennzahlenleisten), `tests/integration/test_dashboard_backtesting.py` (FutureWarning).
+- Doku: MIGRATION_PLAN (AP 15 Nachtrag), FUNCTION_MATRIX (F-12.10–F-12.12), dieser Status.
+
+**Tests (2026-12-21):** `pytest` → 596 bestanden, inkl. `slow` und `regression`.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest` → 596 bestanden.
+2. Laufende Instanz von `app.py` beenden, `.venv/Scripts/python.exe app.py` → M-Prüfpunkte in Technical:
+   - Titel „Optimal Moving Averages – <Asset>“ und „Trading Strategy – <Asset>“ ohne Kennzahlen und Datum.
+   - Über der Kursgrafik zwei Kacheln „Annualized mean return“ und „Total return“; Regler verschieben → Werte ändern sich.
+   - Über der Strategiegrafik drei Kacheln „Outperformance“, „Strategy return“, „Market return“ mit Unterzeile „Optimierungszeitraum … (unabhängig vom Regler)“; Regler verschieben → Werte bleiben gleich. Werte entsprechen `SELECT outperformance, strategy_return, market_return FROM ma_strategy` (in Prozent).
+   - Regler ganz nach links: Beide Grafiken beginnen am selben Tag; in der Strategiegrafik verläuft „Market Returns“ schon vor dem Strategiestart (Kursverlauf, am Strategiestart bei 1), Strategie und Position beginnen erst dort; Hinweis „Strategie ab … verfügbar …“ unter der Grafik.
+   - Histogramm ändert sich beim Verschieben des Reglers.
+3. Backtesting mit einem Asset, dessen Prognosen noch keine Ist-Kurse haben (z. B. direkt nach dem ersten Forecast-Lauf) → keine FutureWarning mehr im Terminal.
+
+**Nächster Schritt:** Abnahme von AP 15 durch den Nutzer einschließlich Nachtrag W1–W4 (Checklisten oben), Commit durch den Nutzer; danach AP 16 (Altcode-Bereinigung), Vorbereitung in einer neuen Sitzung nach Abschnitt 1.

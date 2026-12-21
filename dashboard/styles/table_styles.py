@@ -35,7 +35,7 @@ HEATBAR_COLOR = "#d6e9f8"
 RELATIVE_SCALES = ("diverging", "volatility")
 RELATIVE_HINT = "Farbskala relativ zu den Werten der Tabelle"
 
-# Spaltenschlüssel → (Format, Stilart); Einträge der Technical-Tabellen folgen in AP 15 (O6).
+# Spaltenschlüssel → (Format, Stilart); Backtesting-Tabellen seit AP 15 (V11).
 # Tabellen-ids wie main; die Portfolio-Tabelle heißt `portfolio_performance_table` (T2, AP 14 U6).
 TABLE_CONFIG = {
     "stock_performance_table": {
@@ -60,6 +60,28 @@ TABLE_CONFIG = {
         "amount": ("number", None),
         "price": ("number", None),
         "price_date": ("text", None),
+    },
+    # Backtesting (AP 15, V11): nur Formate, keine Farbskala (wie `main`: `validation_table` statisch)
+    "validation_table": {
+        "origin": ("text", None),
+        "active": ("text", None),
+        "trained_at": ("text", None),
+        "data_end": ("text", None),
+        "horizon": ("integer", None),
+        "eval_window": ("text", None),
+        "n_obs": ("integer", None),
+        "rmse": ("number", None),
+        "mae": ("number", None),
+        "mape": ("percent", None),
+    },
+    "forecast_backtest_table": {
+        "config": ("text", None),
+        "origin": ("text", None),
+        "horizon": ("integer", None),
+        "n_obs": ("integer", None),
+        "rmse": ("number", None),
+        "mae": ("number", None),
+        "mape": ("percent", None),
     },
 }
 

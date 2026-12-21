@@ -14,7 +14,20 @@
         "amount": "Amount (EUR)",
         "price": "Price (EUR)",
         "price_date": "Price Date",
-        "benchmark": "Benchmark"
+        "benchmark": "Benchmark",
+        "model": "Model",
+        "config": "Configuration",
+        "origin": "Origin",
+        "active": "Active",
+        "trained_at": "Trained At",
+        "data_end": "Data End",
+        "horizon": "Horizon (Days)",
+        "eval_window": "Evaluation Window",
+        "n_obs": "Observations",
+        "rmse": "RMSE",
+        "mae": "MAE",
+        "mape": "MAPE",
+        "forecast_date": "Forecast Date"
     },
     "fundamentals": {
         "income": "income-statement",
