@@ -47,8 +47,8 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 | 2 | Funktionsmatrix | ✅ abgeschlossen (2026-12-11) | `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben, K-01 bis K-23 entschieden) |
 | 3 | Migrationsplan | ✅ abgeschlossen (2026-12-11) | `MIGRATION_PLAN.md` (Kap. 0–7, 16 APs, E-01 bis E-10, P-01 bis P-04 entschieden) |
 | 4 | Freigabe des Plans | ✅ freigegeben (2026-12-11) | Spalte „AP“ der Matrix gefüllt; AP-Tabelle in Abschnitt 4 |
-| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | 🔄 in Arbeit (ab 2026-12-12) | siehe Abschnitt 4 und 5 |
-| 9 | Abschlussbericht | ⏳ offen | `MIGRATION_REPORT.md` |
+| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | 🔄 Umsetzung abgeschlossen (AP 01–16 abgenommen, 2026-12-22); Regressionsprüfung (Schritt 8) offen | siehe Abschnitt 4 und 5 |
+| 9 | Abschlussbericht | ⏳ offen (Gerüst seit AP 16) | `MIGRATION_REPORT.md` |
 
 ---
 
@@ -106,7 +106,7 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ✅ | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `74c51f7`); Nachtrag N1–N5: `pytest` 555 grün, abgenommen 2026-12-20; Nachtrag N6/N7: `pytest` 560 grün, abgenommen 2026-12-20 (Commit `5d40b0c`) |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 (+ Darstellung F-08.04) | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py`, `dashboard/sections/placeholders.py` | ✅ | `pytest` 591 grün (2026-12-21, inkl. `slow` und R); Nachtrag W1–W4 und FutureWarning: `pytest` 596 grün; vom Nutzer abgenommen 2026-12-21 (Commit `4857641`) |
-| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | 🧪 | `pytest` 614 grün (2026-12-21, inkl. `slow` und R); Abnahme durch den Nutzer offen |
+| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ✅ | `pytest` 614 grün (2026-12-21, inkl. `slow` und R; erneut durch den Nutzer 2026-12-22); vom Nutzer abgenommen 2026-12-22 (Commit `8774c78`) |
 
 ---
 
@@ -1313,7 +1313,7 @@ Anpassungswünsche des Nutzers nach der Prüfung von AP 15 (2026-12-21).
 
 **Nächster Schritt:** AP 16 (siehe unten).
 
-### AP 16 – Altcode-Bereinigung · 🧪 umgesetzt 2026-12-21, Abnahme offen
+### AP 16 – Altcode-Bereinigung · ✅ abgenommen 2026-12-22 (Commit `8774c78`)
 
 Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 16), 6.3; FUNCTION_MATRIX Kap. 4, F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.07, F-X.09; die Abschnitte „Ersetzte Altteile“ aller APs in diesem Status; Abhängigkeitsprüfung per `git grep` und AST über alle versionierten `.py`-Dateien.
 
@@ -1375,4 +1375,6 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 16), 
 
 **Befund bei der Abnahme (Nutzer, 2026-12-22):** Nach der Deinstallation laut ursprünglicher Checkliste brach `run_pipeline.py` mit `ModuleNotFoundError: No module named 'bs4'` ab. Ursache: `yfinance` 0.2.61 hängt selbst von `beautifulsoup4>=4.11.1` ab (`Requires-Dist` in den Paketmetadaten). Der Projektcode importiert `bs4` nicht; der Eintrag in `requirements.txt` war trotzdem der einzige Hinweis auf das Paket, und die Checkliste hätte es nicht zur Deinstallation nennen dürfen. Behoben durch die Neuinstallation von `beautifulsoup4==4.12.3` in `.venv`; `pip check` meldet danach keine fehlenden Abhängigkeiten, der Import von `yfinance` und `core.finance_adapter` funktioniert. `requirements.txt` bleibt ohne den Eintrag, weil es nur direkte Abhängigkeiten führt (Q20h) und `pip install -r requirements.txt` das Paket über `yfinance` mitinstalliert. Der Abschnitt zu X4 und Schritt 1 der Checkliste sind korrigiert; `alpha_vantage`, `pmdarima` und `mttkinter` braucht laut `pip check` kein installiertes Paket. Ohne `bs4` scheitern auch die Tests, die `core.finance_adapter` importieren, schon beim Sammeln (z. B. `tests/unit/test_raw_prices.py`, gegengeprüft); Schritt 2 ist deshalb nach der Neuinstallation zu wiederholen.
 
-**Nächster Schritt:** Abnahme durch den Nutzer, Commit durch den Nutzer. Danach Phase 9: Regressionsprüfung (CLAUDE.md §9, Schritt 8) und Abschluss von `MIGRATION_REPORT.md`.
+**Abnahme (Nutzer, 2026-12-22):** alle Schritte der korrigierten Checkliste erfolgreich (Tests, `run_pipeline.py`, `run_forecast_pipeline.py`, Dashboard mit allen vier Sektionen), Commit `8774c78`. Damit sind alle Arbeitspakete 01–16 abgenommen.
+
+**Nächster Schritt:** Phase 9: Regressionsprüfung (CLAUDE.md §9, Schritt 8) und Abschluss von `MIGRATION_REPORT.md` (Schritt 9).

@@ -32,7 +32,7 @@ Die Funktionen aus `main` (funktionale Referenz) wurden in die Architektur von `
 | 13 | Market-Sektion | F-12.04–F-12.06 | 2026-12-20 (`023ba48`) |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | 2026-12-20 (`74c51f7`, `5d40b0c`) |
 | 15 | Technical und Backtesting | F-12.09–F-12.14 (+ Darstellung F-08.04) | 2026-12-21 (`4857641`) |
-| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | [offen] |
+| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | 2026-12-22 (`8774c78`) |
 
 Einzelheiten je AP (Entscheidungen, geänderte Dateien, Tests, Abnahme): MIGRATION_STATUS Abschnitt 5.
 
