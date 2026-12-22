@@ -218,6 +218,7 @@ class ForecastBacktestView:
 
 
 TARGET_COLUMNS = {"adj_close": "actual_adj_close", "close": "actual_close"}
+PORTFOLIO_MARK = "◆ Portfolio"  # Prognoselauf der Portfolio-Sektion (v_latest_future_forecast)
 
 
 def _text(value) -> str | None:
@@ -661,6 +662,7 @@ class DashboardAdapter:
                 definition = json.dumps(json.loads(row["definition"]), indent=1, ensure_ascii=False)
             except (TypeError, ValueError):
                 definition = _text(row["definition"]) or ""
+            # Tooltip nur in der Spalte „Model“; ohne Ausblenden (`tooltip_duration=None`, Nachtrag B1)
             view.tooltips.append({c["model"]: {"value": f"```\n{definition}\n```", "type": "markdown"}})
         view.rows = records(pd.DataFrame(view.rows))
         return view
@@ -692,9 +694,21 @@ class DashboardAdapter:
             return df
         return self.cache.get(("forecast_runs", ticker), load)
 
+    def portfolio_forecast_run(self, ticker) -> str | None:
+        """Schlüssel (`as_of_date|version_id`) des Laufs, den die Portfolio-Sektion verwendet:
+        dieselbe View wie `latest_forecasts` (`v_latest_future_forecast`), daher immer übereinstimmend."""
+        if not ticker or ticker not in self.assets().index:
+            return None
+
+        def load():
+            df = read_sql("SELECT DISTINCT as_of_date, version_id FROM v_latest_future_forecast "
+                          "WHERE asset_id = :a", {"a": self._asset_id(ticker)})
+            return None if df.empty else f"{df.iloc[0]['as_of_date']}|{df.iloc[0]['version_id']}"
+        return self.cache.get(("portfolio_forecast_run", ticker), load)
+
     def forecast_run_options(self, ticker) -> tuple[list[dict], list[str]]:
         """Prognoseläufe, neueste zuerst; Vorbelegung: neuester Lauf mit Ist-Kursen, sonst der
-        neueste Lauf (V9)."""
+        neueste Lauf (V9). Der Lauf der Portfolio-Sektion trägt `PORTFOLIO_MARK`."""
         if not ticker or ticker not in self.assets().index:
             return [], []
         df = self._forecast_runs(ticker)
@@ -705,7 +719,9 @@ class DashboardAdapter:
                        config_name=("config_name", "first"), origin=("origin", "first"),
                        horizon=("prediction_days", "first"), n_actual=("actual_value", "count"))
                   .sort_values(["as_of_date", "version_id"], ascending=False))
-        options = [{"label": f"{r.as_of_date} · {r.config_name} ({r.origin}) · {r.horizon} Tage",
+        portfolio_run = self.portfolio_forecast_run(ticker)
+        options = [{"label": f"{r.as_of_date} · {r.config_name} ({r.origin}) · {r.horizon} Tage"
+                             + (f" · {PORTFOLIO_MARK}" if run == portfolio_run else ""),
                     "value": run} for run, r in runs.iterrows()]
         with_actual = runs.index[runs["n_actual"] > 0]
         return options, [with_actual[0] if len(with_actual) else runs.index[0]]
@@ -720,11 +736,13 @@ class DashboardAdapter:
         if not keys:
             return view
         c = self.const_cols
+        portfolio_run = self.portfolio_forecast_run(ticker)
         forecasts, rows, horizons = {}, [], set()
         for key in keys:
             run = df[df["run"] == key]
             first = run.iloc[0]
-            forecasts[f"Forecast {first['as_of_date']} (#{first['version_id']})"] = \
+            mark = f" · {PORTFOLIO_MARK}" if key == portfolio_run else ""
+            forecasts[f"Forecast {first['as_of_date']} (#{first['version_id']}){mark}"] = \
                 run.set_index("plot_date")["predicted_value"]
             errors = forecast_errors(run["actual_value"], run["predicted_value"])
             horizons.add(int(first["prediction_days"]))

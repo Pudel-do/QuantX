@@ -163,3 +163,10 @@ def test_formats_show_percent_with_sign_and_numbers(fmt, specifier):
 
 def test_formats_show_dash_for_missing_values():
     assert all(f.to_plotly_json()["nully"] == "–" for f in FORMATS.values())
+
+
+def test_tooltip_duration_default_and_persistent():
+    """Standard der DataTable 2000 ms; `None` lässt den Tooltip stehen (Holdout-Tabelle)."""
+    specs = [ColumnSpec("S", "number", None)]
+    assert build_table("t", "Asset", specs).tooltip_duration == 2000
+    assert build_table("t", "Asset", specs, tooltip_duration=None).tooltip_duration is None

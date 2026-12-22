@@ -47,7 +47,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 | 2 | Funktionsmatrix | ✅ abgeschlossen (2026-12-11) | `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben, K-01 bis K-23 entschieden) |
 | 3 | Migrationsplan | ✅ abgeschlossen (2026-12-11) | `MIGRATION_PLAN.md` (Kap. 0–7, 16 APs, E-01 bis E-10, P-01 bis P-04 entschieden) |
 | 4 | Freigabe des Plans | ✅ freigegeben (2026-12-11) | Spalte „AP“ der Matrix gefüllt; AP-Tabelle in Abschnitt 4 |
-| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | 🧪 Umsetzung abgeschlossen (AP 01–16 abgenommen, 2026-12-22); Regressionsprüfung umgesetzt 2026-12-22, Abnahme offen (Abschnitt 6) | siehe Abschnitt 4 und 5 |
+| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | ✅ abgeschlossen (AP 01–16 und Regressionsprüfung abgenommen, 2026-12-22; Abschnitt 6) | siehe Abschnitt 4 und 5 |
 | 9 | Abschlussbericht | ⏳ offen (Gerüst seit AP 16) | `MIGRATION_REPORT.md` |
 
 ---
@@ -1379,7 +1379,7 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 16), 
 
 **Nächster Schritt:** Phase 9: Regressionsprüfung (CLAUDE.md §9, Schritt 8) und Abschluss von `MIGRATION_REPORT.md` (Schritt 9).
 
-## 6. Phase 8 – Regressionsprüfung · 🧪 umgesetzt 2026-12-22, Abnahme offen
+## 6. Phase 8 – Regressionsprüfung · ✅ abgenommen 2026-12-22 (Commit `aa6a76d`)
 
 Vorbereitet nach CLAUDE.md §9 (Schritt 8): FUNCTION_MATRIX Kap. 0.3 (Regressionstests), Testspalte aller 105 Zeilen, Kap. 3 (A-01 bis A-25) und Kap. 5 (H-01, H-02); MIGRATION_PLAN Kap. 6.3 und 6.4; `tests/regression/`, Referenz-Manifest und die Dateien in `data/` und `features/`.
 
@@ -1434,5 +1434,42 @@ Vorbereitet nach CLAUDE.md §9 (Schritt 8): FUNCTION_MATRIX Kap. 0.3 (Regression
 - Test: neu `tests/unit/test_dashboard_figures_threads.py` (2 Tests): frische Vorlage im Zustand nach dem Prozessstart, kurzes Thread-Wechselintervall, 8 Threads rufen gleichzeitig `fundamentals_figure` und `stock_infos_figure` auf, 5 Runden. Gegenprobe ohne Sperre: 3 von 3 Läufen schlagen mit `ValueError: Invalid value` fehl; mit Sperre 3 von 3 grün.
 - Tests nach der Korrektur: `pytest -rs -W error::FutureWarning` → **623 bestanden** (2 neu), keine übersprungenen Tests, keine FutureWarning.
 - Abnahme-Checkliste ergänzt: Schritt 1 erwartet jetzt 623 bestanden; Schritt 3 (Y6) nach dem Neustart von `app.py` wiederholen.
+
+**Abnahme (Nutzer, 2026-12-22):** Regressionsprüfung einschließlich Korrektur Z1 abgenommen, Commit `aa6a76d`.
+
+#### Nachtrag B1/B2 – Backtesting: Tooltip ohne Ausblenden, Markierung des Portfolio-Laufs · 🧪 umgesetzt 2026-12-22, Abnahme offen
+
+Rückfragen des Nutzers nach der Abnahme von Phase 8 (2026-12-22).
+
+**Befunde (verifiziert):**
+- Der Tooltip der Holdout-Tabelle verschwand nach 2 Sekunden: `tooltip_duration` der Dash-`DataTable` stand auf dem Standard 2000 ms, und der Tooltip hing nur an der Zelle „Model“.
+- Out-of-Sample: Jeder Eintrag ist ein Prognoselauf, geschrieben vom jeweils aktiven Full-Fit-Modell (`pipeline/forecast/refit.py:225-235`); ein neuer Eintrag entsteht je Lauf mit neuen Daten, ohne neue Daten nur bei einer neuen Version (`--force-refit`, Tuning, Modellwechsel) mit gleichem Datum. Es gibt keine Obergrenze (die Aufbewahrung löscht nur Modelldateien, F-09.08). Das Portfolio nutzt je Asset die neueste Prognose (`v_latest_future_forecast`: höchstes `as_of_date`, bei Gleichstand höchste Version); in der Auswahl war das nicht erkennbar, vorbelegt ist der neueste Lauf mit Ist-Kursen.
+
+**Entscheidungen (Nutzer, 2026-12-22):**
+1. B1 Tooltip der Holdout-Tabelle nur in der Spalte „Model“, ohne automatisches Ausblenden (`tooltip_duration=None` nur für `validation_table`); die übrigen Tabellen bleiben bei 2000 ms. Präzisiert durch den Nutzer (2026-12-22): Ein erster Stand mit dem Tooltip in jeder Zelle der Zeile wurde verworfen; in den übrigen Spalten erscheint kein Tooltip.
+2. B2 Der Lauf der Portfolio-Sektion trägt in der Auswahl „Out-of-Sample Forecasts“ und in der Legende der Grafik die Markierung „◆ Portfolio“; Hinweis unter der Auswahl. Bestimmt wird er über dieselbe View wie die Portfoliorendite (`v_latest_future_forecast`), daher immer übereinstimmend. Vorbelegung unverändert (V9).
+
+**Geänderte Dateien:**
+- `dashboard/components/tables.py`: `build_table(..., tooltip_duration=2000)`.
+- `dashboard/sections/backtesting.py`: `validation_table` mit `tooltip_duration=None`; Hinweise zu Tooltip und Markierung.
+- `core/dashboard_adapter.py`: Konstante `PORTFOLIO_MARK`; neu `portfolio_forecast_run` (gecacht je Asset); Markierung in `forecast_run_options` und in den Legendennamen von `forecast_backtest_view`; Tooltip in `holdout_view` unverändert nur in der Spalte „Model“.
+- Tests: `tests/integration/test_dashboard_backtesting.py` (Tooltip nur in der Spalte „Model“; Markierung in Auswahl und Legende; Markierung folgt `v_latest_future_forecast`, auch bei zwei Versionen mit gleichem Datum; Layout: nur `validation_table` ohne Ausblenden), `tests/unit/test_table_styles.py` (Standard und `None`).
+- Doku: FUNCTION_MATRIX (F-12.09), dieser Status.
+
+**Regressionstest:** kein neuer R-Test nötig. Die Änderungen betreffen nur die Darstellung; Werte, Kennzahlen und Tooltip-Text bleiben gleich, die R-Tests vergleichen Berechnungen mit `main`.
+
+**Tests (2026-12-22):** `pytest -rs -W error::FutureWarning` → **626 bestanden** (3 neu), keine übersprungenen Tests, keine FutureWarning.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest -rs` → 626 bestanden.
+2. `app.py` neu starten → Backtesting:
+   - Holdout-Tabelle: über eine Zelle der Spalte „Model“ fahren → Tooltip mit den Parametern erscheint und bleibt stehen, solange der Cursor auf der Zelle ist; beim Verlassen der Zelle verschwindet er. In den übrigen Spalten erscheint kein Tooltip.
+   - Out-of-Sample: genau ein Eintrag je Asset trägt „◆ Portfolio“ (der oberste); wird er ausgewählt, trägt auch seine Linie in der Legende „◆ Portfolio“.
+3. Optional Plausibilität (schreibgeschützt):
+   ```sql
+   SELECT a.ticker, f.as_of_date, f.version_id FROM v_latest_future_forecast f JOIN assets a USING (asset_id)
+   GROUP BY a.ticker, f.as_of_date, f.version_id;
+   ```
+   → Datum und Version (#) entsprechen dem markierten Eintrag.
 
 **Nächster Schritt:** Abnahme durch den Nutzer, Commit durch den Nutzer. Danach Phase 9: Abschluss von `MIGRATION_REPORT.md`.

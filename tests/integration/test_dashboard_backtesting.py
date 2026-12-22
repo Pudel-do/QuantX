@@ -12,9 +12,9 @@ import pandas as pd
 import pytest
 from sqlalchemy import text
 
-from core.dashboard_adapter import DashboardAdapter
+from core.dashboard_adapter import PORTFOLIO_MARK, DashboardAdapter
 from core.metrics import forecast_errors
-from tests.integration.test_dashboard import add_run, post_callback
+from tests.integration.test_dashboard import add_run, component_ids, post_callback
 
 BDAYS = pd.bdate_range("2024-01-01", periods=30)
 ISO = BDAYS.strftime("%Y-%m-%d")
@@ -115,6 +115,9 @@ def test_holdout_view_actual_per_target_column_and_metrics(adapter, settings):
     assert rows[labels[0]][c["rmse"]] == 2.0 and rows[labels[0]][c["mape"]] == 0.02
     assert rows[labels[0]][c["horizon"]] == 90 and rows[labels[0]][c["eval_window"]] == f"{ISO[6]} – {ISO[8]}"
     assert '"epochs": 75' in view.tooltips[0][c["model"]]["value"]
+    # Nachtrag B1: Tooltip nur in der Spalte „Model“, je Zeile genau einer
+    assert len(view.tooltips) == len(view.rows)
+    assert all(set(tooltip) == {c["model"]} for tooltip in view.tooltips)
 
 
 def test_holdout_view_version_without_metrics_and_empty_choice(adapter, settings):
@@ -130,7 +133,8 @@ def test_holdout_view_version_without_metrics_and_empty_choice(adapter, settings
 def test_forecast_run_options_default_newest_run_with_actuals(adapter):
     options, default = adapter.forecast_run_options("MSFT")
     assert [o["value"] for o in options] == [RUN_B, RUN_A]
-    assert options[0]["label"] == f"{ISO[-1]} · tuned_MSFT (tuned) · 90 Tage"
+    assert options[0]["label"] == f"{ISO[-1]} · tuned_MSFT (tuned) · 90 Tage · {PORTFOLIO_MARK}"
+    assert options[1]["label"] == f"{ISO[10]} · tuned_MSFT (tuned) · 90 Tage"   # ohne Markierung
     assert default == [RUN_A]
     assert adapter.forecast_run_options("NFLX") == ([], [])
 
@@ -161,6 +165,7 @@ def test_forecast_backtest_run_without_actuals(adapter, settings):
     assert view.rows[0][c["n_obs"]] == 0 and view.rows[0][c["rmse"]] is None
     assert view.forecasts.index[0] > pd.Timestamp(ISO[-1])                  # Schritte am target_date
     assert view.notes == ["Noch keine Ist-Kurse für die gewählten Prognosen."]
+    assert list(view.forecasts.columns) == [f"Forecast {ISO[-1]} (#3) · {PORTFOLIO_MARK}"]
     assert adapter.forecast_backtest_view("MSFT", []).rows == []
 
 
@@ -225,3 +230,36 @@ def test_dash_backtesting_callbacks(db, settings):
     result = response.get_json()["response"]
     assert result["tick_dropdown_models"]["value"] is None
     assert result["backtesting_notes"]["children"][0]["props"]["children"].startswith("Keine Assets")
+
+
+def test_portfolio_mark_follows_the_portfolio_forecast(db, adapter):
+    """Markiert ist genau der Lauf aus `v_latest_future_forecast`, den die Portfolio-Sektion nutzt
+    (`latest_forecasts`); bei gleichem Datum die höhere Version (z. B. nach `--force-refit`)."""
+    assert adapter.portfolio_forecast_run("MSFT") == RUN_B
+    latest = adapter.latest_forecasts()
+    assert set(latest.loc[latest["ticker"] == "MSFT", "as_of_date"]) == {ISO[-1]}
+    assert adapter.portfolio_forecast_run("NFLX") is None and adapter.portfolio_forecast_run(None) is None
+
+    with db.begin() as conn:  # zweite Version mit demselben Datum, wie nach `--force-refit`
+        conn.execute(text(
+            "INSERT INTO model_versions (version_id, config_id, evaluated_version_id, is_full_fit, data_start, "
+            "data_end, prediction_days, trained_at, best_epoch, rmse, mae, mape, eval_start, eval_end, "
+            "eval_n_obs, artifact_dir, is_active) SELECT 5, config_id, evaluated_version_id, is_full_fit, "
+            "data_start, data_end, prediction_days, trained_at, best_epoch, rmse, mae, mape, eval_start, "
+            "eval_end, eval_n_obs, artifact_dir, 0 FROM model_versions WHERE version_id = 3"))
+        conn.execute(text(
+            "INSERT INTO forecasts SELECT 5, asset_id, kind, as_of_date, target_date, horizon_step, "
+            "predicted_value, created_at FROM forecasts WHERE version_id = 3 AND as_of_date = :a"),
+            {"a": ISO[-1]})
+    add_run(db, "forecast", "success")  # neue run_id → Cache wird neu geladen
+    options, _ = adapter.forecast_run_options("MSFT")
+    marked = [o["value"] for o in options if o["label"].endswith(PORTFOLIO_MARK)]
+    assert marked == [f"{ISO[-1]}|5"]
+
+
+def test_layout_tooltip_persistent_only_for_validation_table(db, settings):
+    from app import create_app
+
+    ids = component_ids(create_app(settings).layout())
+    assert ids["validation_table"].tooltip_duration is None
+    assert ids["forecast_backtest_table"].tooltip_duration == 2000

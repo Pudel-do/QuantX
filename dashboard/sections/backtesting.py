@@ -6,14 +6,17 @@ Ids wie `main:core/dashboard_adapter.py:253-279` (`tick_dropdown_models`, `check
   Prognosen (Q7b, Q17f).
 - Holdout (V8, Q5c-Nachtrag): Mehrfachauswahl aller Bewertungsversionen des Assets (aktives Modell
   ★, vorbelegt); Grafik Ist gegen Prognose und `validation_table` je gewählter Version, Parameter
-  der Konfiguration als Tooltip.
+  der Konfiguration als Tooltip der Spalte „Model“, ohne automatisches Ausblenden
+  (`tooltip_duration=None`; Nachtrag B1 nach Phase 8).
 - Out-of-Sample (V9, A-14, A-21): Mehrfachauswahl der Prognoseläufe (jeweils vom damals aktiven
   Modell), vorbelegt mit dem neuesten Lauf mit Ist-Kursen; Grafik und `forecast_backtest_table`
-  mit RMSE/MAE/MAPE je Lauf (bei Bedarf berechnet, Q7c) und Horizont (Q19i).
+  mit RMSE/MAE/MAPE je Lauf (bei Bedarf berechnet, Q7c) und Horizont (Q19i). Der Lauf, den die
+  Portfolio-Sektion verwendet, ist in Auswahl und Legende mit `PORTFOLIO_MARK` gekennzeichnet.
 """
 
 from dash import Input, Output, State, dcc, html
 
+from core.dashboard_adapter import PORTFOLIO_MARK
 from dashboard.components.tables import build_table
 from dashboard.figures import forecast_backtest_figure, holdout_figure
 from dashboard.sections.header import SELECTION_ID
@@ -41,12 +44,15 @@ def layout(adapter) -> html.Div:
         html.Div(id="backtesting_notes"),
         html.H3("Holdout: Actual vs. Forecast"),
         dcc.Dropdown(id=MODELS_ID, options=[], value=[], multi=True, placeholder="Modelle auswählen"),
-        html.P("★ = Modell, das dem aktiven Prognosemodell zugrunde liegt; Parameter im Tooltip der "
-               "Spalte „Model“.", style=NOTE_STYLE),
+        html.P("★ = Modell, das dem aktiven Prognosemodell zugrunde liegt; Metadaten und Parameter im "
+               "Tooltip der Spalte „Model“ (bleibt stehen, solange der Cursor auf der Zelle ist).",
+               style=NOTE_STYLE),
         dcc.Graph(id="holdout_line"),
-        build_table(VALIDATION_TABLE, c["model"], _specs(adapter, VALIDATION_TABLE)),
+        build_table(VALIDATION_TABLE, c["model"], _specs(adapter, VALIDATION_TABLE), tooltip_duration=None),
         html.H3("Out-of-Sample Forecasts"),
         dcc.Dropdown(id=RUNS_ID, options=[], value=[], multi=True, placeholder="Prognoseläufe auswählen"),
+        html.P(f"{PORTFOLIO_MARK} = Lauf, den die Portfolio-Sektion für die zukünftige Portfoliorendite "
+               "verwendet (neueste Prognose des Assets).", style=NOTE_STYLE),
         dcc.Graph(id="quote_backtest_line"),
         build_table(BACKTEST_TABLE, c["forecast_date"], _specs(adapter, BACKTEST_TABLE)),
         html.Div(id="forecast_backtest_notes"),

@@ -32,13 +32,18 @@ def table_columns(asset_label: str, specs: list[ColumnSpec]) -> list[dict]:
 
 
 def build_table(table_id: str, asset_label: str, specs: list[ColumnSpec],
-                page_size: int = 10) -> dash_table.DataTable:
-    """Einheitlich gestylte DataTable; die dynamische Färbung kommt aus dem Styling-Callback."""
+                page_size: int = 10, tooltip_duration: int | None = 2000) -> dash_table.DataTable:
+    """Einheitlich gestylte DataTable; die dynamische Färbung kommt aus dem Styling-Callback.
+
+    `tooltip_duration`: Anzeigedauer der Tooltips in ms (Standard der DataTable 2000); `None` lässt
+    den Tooltip stehen, solange der Cursor auf der Zelle ist.
+    """
     return dash_table.DataTable(
         id=table_id,
         columns=table_columns(asset_label, specs),
         data=[],
         page_size=page_size,
+        tooltip_duration=tooltip_duration,
         tooltip_header={s.label: RELATIVE_HINT for s in specs if s.style in RELATIVE_SCALES},
         style_header={"fontWeight": "bold", "backgroundColor": "#f2f4f8",
                       "borderBottom": "2px solid #b0b0b0", "textAlign": "center", "fontSize": "14px"},
