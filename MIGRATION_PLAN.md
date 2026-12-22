@@ -141,7 +141,7 @@ SQLite-Syntax, portabel geschrieben nach Q12 (Upsert über `ON CONFLICT`, `true`
 **Views (`sql/dashboard/`, AP 12 bzw. 11):**
 | View | Inhalt | Verbraucher | AP |
 |---|---|---|---|
-| `v_asset_names` | `asset_id`, `ticker`, `benchmark_flag`, `forecast_flag`, `name_short` = COALESCE(`short_name`, `long_name`, `ticker`), `name_long` = COALESCE(`long_name`, `short_name`, `ticker`); Wahl nach `display_name_field` und Zusammenfassen der Leerzeichen im Adapter an genau einer Stelle | alle Sektionen | 12 |
+| ~~`v_asset_names`~~ (entfallen in AP 12, O5) | `asset_id`, `ticker`, `benchmark_flag`, `forecast_flag`, `name_short` = COALESCE(`short_name`, `long_name`, `ticker`), `name_long` = COALESCE(`long_name`, `short_name`, `ticker`); Wahl nach `display_name_field` und Zusammenfassen der Leerzeichen im Adapter an genau einer Stelle | alle Sektionen | 12 |
 | `v_returns` | `return_features` ⋈ `assets` (Ticker, `benchmark_flag`), ohne Asset-Filter | Market, Portfolio, Technical | 12 |
 | `v_latest_price` | neueste Zeile je Asset aus `price_features`: `date`, `close` (EUR) | Long-Positionen (F-11.03) | 12 |
 | `v_active_model` | aktive Version je Asset mit Konfiguration (`name`, `origin`), Kennzahlen, `prediction_days`, `evaluated_version_id` | Backtesting | 11 |

@@ -1,6 +1,6 @@
 # QuantX – Migrationsstatus (MIGRATION_STATUS)
 
-Stand: 2026-12-21 · Branch: `013_FeatureIntegration`
+Stand: 2026-12-22 (Migration abgeschlossen) · Branch: `013_FeatureIntegration`
 
 ---
 
@@ -48,7 +48,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 | 3 | Migrationsplan | ✅ abgeschlossen (2026-12-11) | `MIGRATION_PLAN.md` (Kap. 0–7, 16 APs, E-01 bis E-10, P-01 bis P-04 entschieden) |
 | 4 | Freigabe des Plans | ✅ freigegeben (2026-12-11) | Spalte „AP“ der Matrix gefüllt; AP-Tabelle in Abschnitt 4 |
 | 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | ✅ abgeschlossen (AP 01–16 und Regressionsprüfung abgenommen, 2026-12-22; Abschnitt 6) | siehe Abschnitt 4 und 5 |
-| 9 | Abschlussbericht | ⏳ offen (Gerüst seit AP 16) | `MIGRATION_REPORT.md` |
+| 9 | Abschlussbericht | ✅ abgenommen 2026-12-22 (Abschnitt 7) | `MIGRATION_REPORT.md` |
 
 ---
 
@@ -1437,7 +1437,7 @@ Vorbereitet nach CLAUDE.md §9 (Schritt 8): FUNCTION_MATRIX Kap. 0.3 (Regression
 
 **Abnahme (Nutzer, 2026-12-22):** Regressionsprüfung einschließlich Korrektur Z1 abgenommen, Commit `aa6a76d`.
 
-#### Nachtrag B1/B2 – Backtesting: Tooltip ohne Ausblenden, Markierung des Portfolio-Laufs · 🧪 umgesetzt 2026-12-22, Abnahme offen
+#### Nachtrag B1/B2 – Backtesting: Tooltip ohne Ausblenden, Markierung des Portfolio-Laufs · ✅ abgenommen 2026-12-22 (Commit `388b63c`)
 
 Rückfragen des Nutzers nach der Abnahme von Phase 8 (2026-12-22).
 
@@ -1472,4 +1472,29 @@ Rückfragen des Nutzers nach der Abnahme von Phase 8 (2026-12-22).
    ```
    → Datum und Version (#) entsprechen dem markierten Eintrag.
 
-**Nächster Schritt:** Abnahme durch den Nutzer, Commit durch den Nutzer. Danach Phase 9: Abschluss von `MIGRATION_REPORT.md`.
+**Abnahme (Nutzer, 2026-12-22):** Nachtrag B1/B2 abgenommen, Commit `388b63c`.
+
+## 7. Phase 9 – Abschlussbericht · ✅ abgenommen 2026-12-22
+
+`MIGRATION_REPORT.md` vom Gerüst (AP 16, X5) zum Abschlussbericht ausgebaut: Ergebnis in Kürze, Ziel, Vorgehen je Phase, Arbeitspakete mit Commits (AP 07 `ba74428` und AP 11b `6c42d50` aus der Git-Historie ergänzt), Zielarchitektur (Einstiegspunkte, Schichten, 13 Tabellen, 1 Index, 8 Views), Abweichungen A-01 bis A-25 mit Testnachweis, Testergebnisse (Endstand 626 grün), Befunde aus Regressionsprüfung und Abnahmen, offene Punkte und Empfehlungen.
+
+**Befunde bei der Erstellung (verifiziert):**
+- MIGRATION_PLAN Kap. 2 führte den View `v_asset_names` noch ohne Kennzeichnung, obwohl er in AP 12 (O5) entfallen ist; in der View-Tabelle als entfallen markiert. Die übrigen 8 Views und die 13 Tabellen stimmen mit `sql/` überein.
+- PROJECT_OVERVIEW.md (vom Nutzer, Stand 2026-11-28): Abschnitte 9 und 10 sind überholt; zunächst nicht geändert, als Hinweis im Bericht (Abschnitt 9, Punkt 7). Nach der Abnahme auf Wunsch des Nutzers aktualisiert (siehe unten).
+
+**Geänderte Dateien:** `MIGRATION_REPORT.md`, `MIGRATION_PLAN.md` (View-Tabelle), dieser Status. Kein Code, keine Tests geändert.
+
+**Abnahme-Checkliste (Nutzer):**
+1. `MIGRATION_REPORT.md` lesen; insbesondere Abschnitt 1 (Ergebnis), 8 (Befunde) und 9 (offene Punkte) auf Vollständigkeit und Richtigkeit prüfen.
+2. Entscheiden, ob einzelne offene Punkte aus Abschnitt 9 als Folgearbeit eingeplant werden sollen.
+
+**Abnahme (Nutzer, 2026-12-22):** Abschlussbericht abgenommen.
+
+**Nachtrag nach der Abnahme – PROJECT_OVERVIEW.md aktualisiert (2026-12-22, Auftrag des Nutzers):** Gliederung (1–10) und englische Sprache beibehalten, Inhalt gegen Code und Schema geprüft:
+- Ablauf über die vier Einstiegspunkte (Daten-, Forecast-Pipeline, Dashboard, Wartung) statt des früheren Ablaufs aus `main`.
+- Asset-Verwaltung über `universe.*` in `parameter.json`; Spalten `benchmark_flag` und `forecast_flag` (es gibt kein `active_flag`, wie es die frühere Fassung annahm).
+- Datenmodell mit 13 Tabellen nach Kategorien, 8 Views; Dashboard-Cache im Prozess je `run_id` statt einer Cache-Tabelle.
+- Kennzahlen zentral in `core/metrics.py`, MA-Strategie, LSTM-Ablauf (Bedarfsprüfung, Holdout, Auswahl nach RMSE, Full-Fit, Aufbewahrung, Tuning), Portfolio-Regeln (drei Typen, A-22), Dashboard-Sektionen.
+- Abschnitt 9 beschreibt jetzt das Migrationsergebnis, Abschnitt 10 die offenen Punkte aus MIGRATION_REPORT §9.
+
+**Ergebnis:** Die Migration ist nach CLAUDE.md §9 abgeschlossen. Commit durch den Nutzer; über eine Übernahme nach `main` entscheidet der Nutzer (CLAUDE.md §6).
