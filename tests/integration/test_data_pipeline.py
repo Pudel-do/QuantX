@@ -413,3 +413,28 @@ def test_outdated_results_are_removed(test_db, fake_sources, template_params, co
     assert ma_rows(test_db).empty
     assert features_of(test_db, TEST_TICKERS[0])[["sma_opt_short", "sma_opt_long"]].isna().all().all()
     assert "Removed 2 outdated ma_strategy rows" in caplog.text
+
+
+def test_assets_removed_from_list_are_still_processed(test_db, fake_sources, template_params, constants):
+    """A-05 (Regressionsprüfung Y3): Ein Ticker, der nicht mehr in `universe.ticker` steht, bleibt in
+    `assets` (F-01.01) und erhält weiter Fundamentaldaten und MA-Strategie; die Benchmark nie."""
+    import copy
+
+    from run_pipeline import run_data_pipeline
+
+    reduced = copy.deepcopy(template_params)
+    run_data_pipeline(small_grid_settings(template_params, constants))
+    first = ma_rows(test_db)
+
+    reduced["universe"]["ticker"] = [TEST_TICKERS[0]]
+    reduced["universe"]["benchmark_tick"] = TEST_TICKERS[2]
+    reduced["universe"]["forecast_ticker"] = [TEST_TICKERS[0]]
+    reduced["ma_strategy"].update(SMALL_GRID)
+    fake_sources.fundamentals_requested = set()
+    run_data_pipeline(build_settings(reduced, constants))
+    second = ma_rows(test_db)
+
+    assert second["ticker"].tolist() == sorted(TEST_TICKERS[:2])
+    assert (second["optimized_at"] >= first["optimized_at"]).all()
+    assert fake_sources.fundamentals_requested == {TEST_TICKERS[0], TEST_TICKERS[1]}
+    assert runs(test_db)["status"].tolist() == ["success", "success"]

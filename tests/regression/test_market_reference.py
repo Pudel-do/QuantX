@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from core.dashboard_adapter import DashboardAdapter
 from tests.regression.legacy import utils_metrics as legacy
-from tests.regression.reference import TEST_TICKERS, load_reference, select_tickers
+from tests.regression.reference import REGRESSION_TICKERS, load_reference, select_tickers
 
 pytestmark = pytest.mark.regression
 
@@ -31,7 +31,7 @@ PERIOD = ("2024-03-01", "2025-06-30")  # Teilzeitraum über den Regler
 
 @pytest.fixture(scope="module")
 def reference_returns() -> pd.DataFrame:
-    trading = select_tickers(load_reference("features/daily_trading_data.pkl"))
+    trading = select_tickers(load_reference("features/daily_trading_data.pkl"), REGRESSION_TICKERS)
     series = {}
     for ticker, data in trading.items():
         prices = data["ADJUSTED_CLOSE"]
@@ -42,7 +42,7 @@ def reference_returns() -> pd.DataFrame:
 @pytest.fixture
 def adapter(test_db, settings, reference_returns):
     with test_db.begin() as conn:
-        for asset_id, ticker in enumerate(TEST_TICKERS, start=1):
+        for asset_id, ticker in enumerate(REGRESSION_TICKERS, start=1):
             conn.execute(text("INSERT INTO assets (asset_id, ticker, short_name) VALUES (:a, :t, :t)"),
                          {"a": asset_id, "t": ticker})
             values = reference_returns[ticker].dropna()
@@ -60,10 +60,10 @@ def cut(df, start, end):
 @pytest.mark.parametrize("period", [(None, None), PERIOD])
 def test_performance_table_against_main_formulas(adapter, settings, reference_returns, period):
     c = settings.constants["dashboard"]
-    rows = {r[c["asset"]]: r for r in adapter.performance_rows(list(TEST_TICKERS), *period)}
+    rows = {r[c["asset"]]: r for r in adapter.performance_rows(list(REGRESSION_TICKERS), *period)}
     expected = cut(reference_returns, *period)
-    assert set(rows) == set(TEST_TICKERS)
-    for ticker in TEST_TICKERS:
+    assert set(rows) == set(REGRESSION_TICKERS)
+    for ticker in REGRESSION_TICKERS:
         values = expected[ticker].dropna()
         assert len(values) > 100
         assert rows[ticker][c["total_ret"]] == pytest.approx(legacy.calc_total_return(values), abs=ATOL)
@@ -73,17 +73,17 @@ def test_performance_table_against_main_formulas(adapter, settings, reference_re
 
 
 def test_cumulative_returns_and_correlation_against_main(adapter, reference_returns):
-    expected = cut(reference_returns, *PERIOD)[list(TEST_TICKERS)]
-    cum = adapter.cumulative_returns(list(TEST_TICKERS), *PERIOD)
+    expected = cut(reference_returns, *PERIOD)[list(REGRESSION_TICKERS)]
+    cum = adapter.cumulative_returns(list(REGRESSION_TICKERS), *PERIOD)
     pd.testing.assert_frame_equal(cum, legacy.cumulate_returns(expected), atol=ATOL, rtol=0,
                                   check_names=False, check_freq=False)
-    corr = adapter.correlation(list(TEST_TICKERS), *PERIOD)
+    corr = adapter.correlation(list(REGRESSION_TICKERS), *PERIOD)
     pd.testing.assert_frame_equal(corr, expected.corr(), atol=ATOL, rtol=0, check_names=False)
 
 
 def test_trading_days_keep_moves_over_holidays(reference_returns):
     """A-06: gleicher Zeitraum, Werktagsraster aus `main` gegen echte Handelstage."""
-    grid = select_tickers(load_reference("data/raw/stock_returns.csv"))["LYP6.DE"].dropna()
+    grid = select_tickers(load_reference("data/raw/stock_returns.csv"), REGRESSION_TICKERS)["LYP6.DE"].dropna()
     grid.index = pd.to_datetime(grid.index)
     trading = reference_returns["LYP6.DE"].dropna()
     trading = trading[trading.index <= grid.index.max()]

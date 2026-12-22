@@ -208,7 +208,7 @@ def test_portfolio_layout_and_callbacks(db, settings):
     assert getattr(ids["custom_weights_store"], "storage_type", "memory") == "memory"   # U4
     assert getattr(ids["custom_weights_history"], "storage_type", "memory") == "memory"   # N3
     assert ids["portfolio_checklist"].value == [MIN_VAR]
-    assert ids["portfolio_checklist"].options == [MIN_VAR, MAX_SHARPE, CUSTOM]  # ohne `equal`
+    assert ids["portfolio_checklist"].options == [MIN_VAR, MAX_SHARPE, CUSTOM]  # ohne `equal` (A-22)
 
     client = app.server.test_client()
     slider = [date_to_ts(ISO[0]), date_to_ts(LAST)]

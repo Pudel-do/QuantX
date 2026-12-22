@@ -22,7 +22,7 @@ import pytest
 from core.metrics import cumulate_returns
 from core.strategy import backtest, optimize
 from tests.regression.legacy import data_analysis as legacy
-from tests.regression.reference import TEST_TICKERS, load_reference, select_tickers
+from tests.regression.reference import REGRESSION_TICKERS, load_reference, select_tickers
 
 pytestmark = pytest.mark.regression
 
@@ -33,10 +33,10 @@ SMA2 = range(180, 281, 10)
 
 @pytest.fixture(scope="module")
 def closing_quotes():
-    return select_tickers(load_reference("data/raw/closing_quotes.csv"))
+    return select_tickers(load_reference("data/raw/closing_quotes.csv"), REGRESSION_TICKERS)
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_backtest_matches_main_for_every_combination(closing_quotes, ticker):
     q = closing_quotes[ticker]
     for s1, s2 in product(SMA1, SMA2):
@@ -48,7 +48,7 @@ def test_backtest_matches_main_for_every_combination(closing_quotes, ticker):
         np.testing.assert_allclose(new["strategy"], old["STRATEGY"], atol=ATOL, rtol=0)
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_position_and_cumulated_returns_match_moving_averages_csv(closing_quotes, ticker):
     optimal = load_reference("data/processed/optimal_moving_averages.csv")[ticker]
     ref = load_reference("data/processed/moving_averages.csv")
@@ -60,7 +60,7 @@ def test_position_and_cumulated_returns_match_moving_averages_csv(closing_quotes
     np.testing.assert_allclose(cumulate_returns(bt["strategy"], start=1), ref["CUM_STRATEGY"], atol=1e-9, rtol=0)
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_optimum_matches_common_window_rebuild(closing_quotes, ticker):
     q = closing_quotes[ticker].dropna()
     max_long = max(SMA2)

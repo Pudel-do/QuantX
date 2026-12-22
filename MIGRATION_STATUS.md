@@ -47,7 +47,7 @@ Quellcode aus `main` wird nur per `git show main:<Pfad>` gelesen; kein Branchwec
 | 2 | Funktionsmatrix | ✅ abgeschlossen (2026-12-11) | `FUNCTION_MATRIX.md` (Blöcke A–C freigegeben, K-01 bis K-23 entschieden) |
 | 3 | Migrationsplan | ✅ abgeschlossen (2026-12-11) | `MIGRATION_PLAN.md` (Kap. 0–7, 16 APs, E-01 bis E-10, P-01 bis P-04 entschieden) |
 | 4 | Freigabe des Plans | ✅ freigegeben (2026-12-11) | Spalte „AP“ der Matrix gefüllt; AP-Tabelle in Abschnitt 4 |
-| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | 🔄 Umsetzung abgeschlossen (AP 01–16 abgenommen, 2026-12-22); Regressionsprüfung (Schritt 8) offen | siehe Abschnitt 4 und 5 |
+| 5–8 | Umsetzung je Arbeitspaket, Tests, Regression | 🧪 Umsetzung abgeschlossen (AP 01–16 abgenommen, 2026-12-22); Regressionsprüfung umgesetzt 2026-12-22, Abnahme offen (Abschnitt 6) | siehe Abschnitt 4 und 5 |
 | 9 | Abschlussbericht | ⏳ offen (Gerüst seit AP 16) | `MIGRATION_REPORT.md` |
 
 ---
@@ -1378,3 +1378,61 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 16), 
 **Abnahme (Nutzer, 2026-12-22):** alle Schritte der korrigierten Checkliste erfolgreich (Tests, `run_pipeline.py`, `run_forecast_pipeline.py`, Dashboard mit allen vier Sektionen), Commit `8774c78`. Damit sind alle Arbeitspakete 01–16 abgenommen.
 
 **Nächster Schritt:** Phase 9: Regressionsprüfung (CLAUDE.md §9, Schritt 8) und Abschluss von `MIGRATION_REPORT.md` (Schritt 9).
+
+## 6. Phase 8 – Regressionsprüfung · 🧪 umgesetzt 2026-12-22, Abnahme offen
+
+Vorbereitet nach CLAUDE.md §9 (Schritt 8): FUNCTION_MATRIX Kap. 0.3 (Regressionstests), Testspalte aller 105 Zeilen, Kap. 3 (A-01 bis A-25) und Kap. 5 (H-01, H-02); MIGRATION_PLAN Kap. 6.3 und 6.4; `tests/regression/`, Referenz-Manifest und die Dateien in `data/` und `features/`.
+
+**Befunde der Vorbereitung (verifiziert):**
+- 18 Matrixzeilen haben die Testart R. 16 waren durch Tests in `tests/regression/` abgedeckt, F-X.09 durch AP 16. Ohne R-Test war **F-10.06 Portfolio-Kennzahlen**.
+- 20 der 25 Abweichungen waren in Tests genannt. Für A-05, A-12, A-13, A-22 und A-24 fehlte die Nennung; bei A-05 (Ticker, die nicht mehr in der Liste stehen) und A-12 (gleiche Kennzahlen bei gleicher Konfiguration, gleichen Daten und gleichem Seed) fehlte auch der im Register beschriebene Nachweis.
+- Die Tests nutzten 7 der 23 Referenzdateien. Für die meisten übrigen war der Grund dokumentiert (H-01 leer, H-02 keine gültige ML-Referenz). Neu: Die Portfolio-Artefakte in `data/processed/` stammen aus einem älteren Stand und lassen sich nicht nachrechnen (H-03).
+- Ein Vergleich über `db/data.db` ist nicht möglich (anderes Asset-Universum als die Referenz, rückwirkend angepasste Yahoo-Kurse). Das Dashboard aus `main` lässt sich nicht parallel betreiben (Branchwechsel, Live-Abrufe bei Yahoo).
+
+**Entscheidungen (Nutzer, 2026-12-22: Y1–Y6 übernommen):**
+1. Y1 R-Test für F-10.06 gegen `main:core/portfolio_generator.get_portfolio_performance`.
+2. Y2 Einmaliger erweiterter Lauf der R-Tests je Ticker über alle 36 Ticker, umschaltbar über `QUANTX_REGRESSION_ALL=1`; Standard bleibt `TEST_TICKERS` (Q20m).
+3. Y3 Nachweistabelle A-01 bis A-25; fehlende Nachweise ergänzen, vorhandene mit A-Verweis versehen.
+4. Y4 Befund H-03 festhalten.
+5. Y5 Gesamtlauf mit Ausweis übersprungener Tests und FutureWarning als Fehler.
+6. Y6 Abschließende manuelle Prüfung des Dashboards durch den Nutzer.
+
+**Ergebnisse:**
+- **Y1:** `test_portfolio_reference.py` um zwei Tests erweitert (je zwei Auswahlen). Gesamt- und ann. Rendite und Korrelation der Portfoliozeilen sind gleich `main` (1e-12), Vola und Sharpe folgen der korrigierten Formel (A-01), die Altformel weicht ab. Benchmark-Zeile: `main` füllt die Lücken des Werktagsrasters mit 0, neu zählt die Benchmark auf ihren eigenen Handelstagen (A-06, Q18a). Die Gesamtrendite ist in beiden Fällen gleich, die ann. Rendite und die Korrelation unterscheiden sich nur durch diese Lückentage. Dafür wird jetzt auch `data/raw/benchmark_returns.csv` genutzt.
+- **Y2:** Der erste Lauf über alle 36 Ticker zeigte bei 10 Tickern Abweichungen in Indikatoren und Renditen (Renditen bis 1,1e-6). Ursache ist die Eingabe, nicht der Code (H-04): `ADJUSTED_CLOSE` in `features/daily_trading_data.pkl` stammt aus einem späteren Yahoo-Abruf und weicht relativ um bis zu 6,4e-7 von den Kursen ab, mit denen `main` gerechnet hat. Mit dem Kurs aus `main` als Eingabe stimmt der neue Code für alle 36 Ticker auf ≤ 5,4e-16 überein. Die R-Tests verwenden deshalb an den gemeinsamen Tagen den Kurs aus `main` (`with_main_quotes`), die Toleranzen sind unverändert. Danach: **305 R-Tests über alle 36 Ticker bestanden** (Indikatoren und Renditen, Modelldaten, Kennzahlen, Market, MA-Strategie je Grid-Kombination und Optimum), Laufzeit etwa 2 Minuten. Erwartete Ausnahmen nach A-07 oder A-09 waren nicht nötig.
+- **Y3:** Neu `test_assets_removed_from_list_are_still_processed` (A-05) in `test_data_pipeline.py`; der Test zu `--force-refit` prüft jetzt gleiche `best_epoch` und gleiche RMSE/MAE/MAPE (rel. 1e-4) bei gleicher Konfiguration, gleichen Daten und gleichem Seed (A-12), dreimal hintereinander stabil. A-Verweise ergänzt für A-12/A-13, A-22 und A-24. Alle 25 Abweichungen haben einen benannten Test (Tabelle in MIGRATION_REPORT §5).
+- **Y4:** H-03 und H-04 in FUNCTION_MATRIX Kap. 5.
+- **Y5:** `pytest -rs -W error::FutureWarning` → **621 bestanden** (7 neu), keine übersprungenen Tests, keine FutureWarning; 383 unit, 164 integration, 74 regression, davon 31 `slow`; Laufzeit etwa 11 Minuten.
+
+**Geänderte Dateien:**
+- `tests/regression/reference.py`: `regression_tickers()`/`REGRESSION_TICKERS` (Y2), `with_main_quotes` (H-04).
+- `tests/regression/test_portfolio_reference.py` (Y1), `test_reference_data.py` (Tickerauswahl, Absicherung H-04), `test_process_prices_reference.py`, `test_model_data_reference.py`, `test_metrics_reference.py`, `test_market_reference.py`, `test_strategy_reference.py` (Tickerauswahl, Kurs aus `main`).
+- `tests/integration/test_data_pipeline.py` (A-05), `tests/integration/test_forecast_pipeline.py` (A-12, A-Verweis), `tests/integration/test_dashboard_portfolio.py` und `tests/unit/test_portfolio.py` (A-Verweise).
+- Anwendungscode nur durch den Befund bei der Abnahme: `dashboard/figures.py` (Sperre um plotly express, Z1); neu `tests/unit/test_dashboard_figures_threads.py`.
+- Doku: FUNCTION_MATRIX (H-03, H-04), MIGRATION_REPORT (§5, §6), dieser Status.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. `.venv/Scripts/python.exe -m pytest -rs` → 623 bestanden, keine übersprungenen Tests (etwa 5–11 Minuten).
+2. Optional der erweiterte Lauf über alle 36 Ticker (PowerShell):
+   ```
+   $env:QUANTX_REGRESSION_ALL = "1"; .venv/Scripts/python.exe -m pytest tests/regression -q; Remove-Item Env:QUANTX_REGRESSION_ALL
+   ```
+   → 305 bestanden (etwa 2 Minuten).
+3. Y6 Abschließende manuelle Prüfung, `.venv/Scripts/python.exe app.py` auf dem aktuellen Datenstand:
+   - **Kopf und Auswahl:** „Datenstand … · Forecast …“ mit Uhrzeit; Auswahlfeld mit Anzeigenamen ohne `IWDA.L`; Auswahl bleibt nach F5 erhalten; alle abwählen → Hinweise statt Fehler in allen Sektionen.
+   - **Regler:** drei Regler mit gleichem Bereich, Zeitraumanzeige je Sektion.
+   - **Market:** kumulierte Renditen ab 1000 ohne Lücken an Feiertagen; Tabelle mit Vorzeichen, Vola nach korrigierter Formel, Färbung in Stufen; Korrelationsmatrix ohne Benchmark.
+   - **Portfolio:** drei Typen ohne Gleichgewichtung; Custom Weights in Prozent, ungültige Summe → Meldung und ausgeblendeter Typ; Umverteilung beim Abwählen und Wiederherstellen beim Hinzufügen; Zukunftslinie gestrichelt bzw. Hinweis bei Reglerende vor dem Datenrand; Hinweis zum gemeinsamen Fenster bei kurzer Historie; Performance-Tabelle mit Benchmark-Zeile (Korrelation 1,00); Gewichte und Long-Positionen mit einer Nachkommastelle, Kurs (EUR) und Kursdatum; alle Bestandteile abwählen → leere Ausgaben ohne Fehler.
+   - **Technical:** Kursgrafik mit zwei SMA-Linien und Kennzahlenleiste; Strategiegrafik über denselben Zeitraum, Kennzahlenleiste mit Optimierungszeitraum; Histogramm folgt dem Regler; Fundamentaldaten und Stock-Infos bzw. Hinweise.
+   - **Backtesting:** nur Assets mit Modellen; Holdout mit Modellauswahl (★ aktives Modell) und Tabelle; Out-of-Sample mit Laufauswahl, Horizont und Kennzahlen.
+   - **Terminal:** keine Fehler und keine FutureWarning.
+
+**Befund bei der Abnahme (Nutzer, 2026-12-22, Y6):** Beim ersten Laden des Dashboards brach der Callback `_update_stock_infos` mit `ValueError: Invalid value` aus `plotly.express.bar` ab.
+- Ursache (verifiziert): plotly express liest die prozessweit geteilte Standardvorlage `pio.templates["plotly"]` und legt deren Unterobjekte beim ersten Zugriff ohne Sperre an („prüfen, dann setzen“ in `plotly/basedatatypes.py:4729-4738`, plotly 5.23.0). Der Dash-Server führt Callbacks parallel in Threads aus. Beim ersten Laden laufen in der Technical-Sektion `_update_fundamentals` und `_update_stock_infos` gleichzeitig und greifen als erste Balkenfiguren auf `template.data.bar` zu. Jeder Thread legt eine eigene Liste an, die zweite überschreibt die erste; der erste Thread findet seine Spurobjekte dann nicht mehr (`_index_is` → `ValueError`). Danach ist die Liste angelegt; der Fehler tritt deshalb höchstens einmal je Start auf und hängt vom Zeitverhalten ab. Die Tests fanden ihn nicht, weil der Test-Client Callbacks nacheinander in einem Thread ausführt.
+- Nachstellung: 8 Threads mit `px.bar` in frischen Prozessen, Vorlage geladen, Unterobjekte noch nicht angelegt: 15 von 15 Läufen mit dem Fehler; mit vorab angelegten Unterobjekten oder serialisierten Aufrufen 0 von 15.
+- Korrektur Z1 (Nutzer, 2026-12-22): `dashboard/figures.py` ruft alle vier Funktionen von plotly express (`px.line`, `px.imshow`, 2 × `px.bar`) über `_px` unter einer modulweiten Sperre auf. Inhalt und Aussehen der Grafiken bleiben gleich; wegen des GIL entsteht praktisch keine Wartezeit. `go.Figure` liest die Vorlage nur über eine Kopie und braucht keine Sperre. Verworfen: Kopie der Vorlage je Aufruf (Z2, etwa 22 ms je Grafik, schützt nur die Vorlage), Server ohne Threads, Update von plotly.
+- Test: neu `tests/unit/test_dashboard_figures_threads.py` (2 Tests): frische Vorlage im Zustand nach dem Prozessstart, kurzes Thread-Wechselintervall, 8 Threads rufen gleichzeitig `fundamentals_figure` und `stock_infos_figure` auf, 5 Runden. Gegenprobe ohne Sperre: 3 von 3 Läufen schlagen mit `ValueError: Invalid value` fehl; mit Sperre 3 von 3 grün.
+- Tests nach der Korrektur: `pytest -rs -W error::FutureWarning` → **623 bestanden** (2 neu), keine übersprungenen Tests, keine FutureWarning.
+- Abnahme-Checkliste ergänzt: Schritt 1 erwartet jetzt 623 bestanden; Schritt 3 (Y6) nach dem Neustart von `app.py` wiederholen.
+
+**Nächster Schritt:** Abnahme durch den Nutzer, Commit durch den Nutzer. Danach Phase 9: Abschluss von `MIGRATION_REPORT.md`.

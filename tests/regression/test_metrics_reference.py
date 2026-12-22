@@ -24,7 +24,7 @@ from core.metrics import (
     total_return,
 )
 from tests.regression.legacy import utils_metrics as legacy
-from tests.regression.reference import TEST_TICKERS, load_reference, select_tickers
+from tests.regression.reference import REGRESSION_TICKERS, load_reference, select_tickers
 
 pytestmark = pytest.mark.regression
 
@@ -33,10 +33,10 @@ ATOL = 1e-12
 
 @pytest.fixture(scope="module")
 def returns():
-    return select_tickers(load_reference("data/raw/stock_returns.csv"))
+    return select_tickers(load_reference("data/raw/stock_returns.csv"), REGRESSION_TICKERS)
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_total_and_annualized_return_match_main(returns, ticker):
     values = returns[ticker].dropna()
     assert len(values) > 100
@@ -48,13 +48,13 @@ def test_total_and_annualized_return_match_main(returns, ticker):
 def test_dataframe_call_matches_main_per_asset(returns):
     together_total = total_return(returns)
     together_ann = annualized_return(returns)
-    for ticker in TEST_TICKERS:
+    for ticker in REGRESSION_TICKERS:
         values = returns[ticker].dropna()
         assert together_total[ticker] == pytest.approx(legacy.calc_total_return(values), abs=ATOL)
         assert together_ann[ticker] == pytest.approx(legacy.calc_annualized_mean_return(values), abs=ATOL)
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_vola_uses_corrected_formula(returns, ticker):
     values = returns[ticker].dropna()
     corrected = values.std() * np.sqrt(252)

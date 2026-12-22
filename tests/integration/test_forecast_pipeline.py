@@ -75,6 +75,7 @@ def count(engine, table):
 # --- erster Lauf ----------------------------------------------------------------------------
 
 def test_first_run_trains_evaluates_activates_and_forecasts(env, settings_factory, tmp_path):
+    """A-12/A-13: Bewertungsversion plus Full-Fit bis zum letzten Datentag, Kennzahlen übernommen."""
     run_id = run_forecast_pipeline(settings_factory())
 
     runs = query(env, "SELECT pipeline, status FROM pipeline_runs WHERE run_id = :r", r=run_id)
@@ -187,6 +188,12 @@ def test_force_refit_creates_new_versions_without_new_data(env, settings_factory
     assert rows.iloc[2]["parent_version_id"] == rows.iloc[0]["version_id"]
     assert rows["data_end"].nunique() == 1
     assert rows["is_active"].astype(bool).tolist() == [False, False, False, True]
+    # A-12 (Regressionsprüfung Y3): gleiche Konfiguration, Daten und Seed → gleiche Kennzahlen
+    # (Neutraining von Grund auf, Seed vor jedem Fit; Toleranz für Gleitkomma-Reihenfolgen der CPU)
+    old_eval, new_eval = rows.iloc[0], rows.iloc[2]
+    assert new_eval["best_epoch"] == old_eval["best_epoch"]
+    for col in ("rmse", "mae", "mape"):
+        assert new_eval[col] == pytest.approx(old_eval[col], rel=1e-4), col
 
 
 def test_missing_future_forecast_is_recovered_from_artifacts(env, settings_factory, caplog):

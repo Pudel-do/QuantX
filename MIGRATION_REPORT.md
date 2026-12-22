@@ -54,17 +54,49 @@ Register A-01 bis A-25 in FUNCTION_MATRIX Kap. 3, jede mit Entscheidung (Q-Numme
 | Forecasting | A-11 (Zielspalte), A-12 (Modellversionen), A-13 (Full-Fit), A-14 (Out-of-Sample-Backtest), A-15 (Holdout-Ausrichtung), A-16 (Scaler), A-17 (Netzaufbau), A-18 (Prognose ↔ Ist-Kurs) |
 | Portfolio und Dashboard | A-19 (Max-Sharpe-Zielfunktion), A-20 (leeres Portfolio), A-21 (Backtesting-Sektion), A-22 (Gleichgewichtung), A-23 (Renditebasis), A-24 (zukünftige Portfoliorendite), A-25 (Gültigkeit der Gewichte) |
 
+**Nachweis je Abweichung (Regressionsprüfung Y3, 2026-12-22).** Pfade relativ zu `tests/`; R = Vergleich gegen `main` mit Referenzdaten, U/I = synthetische Daten.
+
+| ID | Thema | Testnachweis |
+|---|---|---|
+| A-01 | Volatilität, Sharpe | R `regression/test_metrics_reference.py`, `test_market_reference.py::test_performance_table_against_main_formulas`, `test_portfolio_reference.py::test_portfolio_performance_matches_main`; U `unit/test_metrics.py::test_annualized_vola_is_std_times_sqrt_252`; I `integration/test_dashboard.py::test_market_vola_uses_corrected_formula` |
+| A-02 | Stock-Infos | I `integration/test_ingest_assets.py`, `integration/test_dashboard_technical.py::test_stock_infos_for_selection_without_benchmark` |
+| A-03 | Fundamentaldaten in EUR | U `unit/test_fx.py` |
+| A-04 | Vorlauf der Indikatoren | R `regression/test_process_prices_reference.py`, `test_model_data_reference.py` (Vergleich nach der Vorlaufphase) |
+| A-05 | Asset-Umfang | I `integration/test_data_pipeline.py::test_assets_removed_from_list_are_still_processed` (neu), Benchmark ohne Fundamentaldaten und MA-Strategie in `test_fundamentals_raw_filled_and_updated`, `test_ma_strategy_written_for_assets_without_benchmark` |
+| A-06 | Handelskalender | R `regression/test_process_prices_reference.py::test_daily_returns_match_main_on_days_without_gap`, `test_market_reference.py::test_trading_days_keep_moves_over_holidays`, `test_portfolio_reference.py::test_benchmark_row_on_own_trading_days` |
+| A-07 | Kurze Historie | U `unit/test_strategy.py`; I `integration/test_data_pipeline.py::test_short_history_is_skipped`, `integration/test_dashboard_technical.py` |
+| A-08 | Kurs für Long-Positionen | R `regression/test_portfolio_reference.py::test_long_positions_match_reference`; U `unit/test_portfolio.py` |
+| A-09 | MA-Bewertungsfenster | R `regression/test_strategy_reference.py::test_optimum_matches_common_window_rebuild`; U `unit/test_strategy.py` |
+| A-10 | Fehlender FX-Kurs | U `unit/test_fx.py`, `unit/test_process_prices.py` |
+| A-11 | Zielspalte der Prognose | U `unit/test_models.py::test_prediction_value_comes_from_named_target_column` |
+| A-12 | Modellversionen und Auswahl | I `integration/test_forecast_pipeline.py::test_force_refit_creates_new_versions_without_new_data` (Reproduzierbarkeit, neu), `test_new_data_creates_new_versions_with_parent`, `test_selection_takes_minimal_rmse_of_several_configs`; U `unit/test_forecast_refit.py::test_candidates_sql_against_synthetic_metadata` |
+| A-13 | Full-Fit | I `integration/test_forecast_pipeline.py::test_first_run_trains_evaluates_activates_and_forecasts` |
+| A-14 | Out-of-Sample-Backtest | I `integration/test_dashboard_backtesting.py` |
+| A-15 | Holdout-Ausrichtung | U `unit/test_forecast_refit.py` |
+| A-16 | Datenbasis des Scalers | U `unit/test_models.py` |
+| A-17 | Netzaufbau | U `unit/test_models.py`, `unit/test_model_configs.py` |
+| A-18 | Prognose ↔ Ist-Kurs | U `unit/test_forecast_refit.py::test_backtest_view_maps_step_to_trading_day_with_holiday`; I `integration/test_dashboard_backtesting.py::test_forecast_backtest_h_th_trading_day_and_target_column` |
+| A-19 | Max-Sharpe-Zielfunktion | R `regression/test_portfolio_reference.py::test_optimized_weights_match_main`; U `unit/test_portfolio.py::test_max_sharpe_objective_equals_metrics` |
+| A-20 | Portfolio ohne Bestandteile | I `integration/test_dashboard_portfolio.py::test_portfolio_layout_and_callbacks` |
+| A-21 | Backtesting-Sektion | I `integration/test_dashboard_backtesting.py` |
+| A-22 | Gleichgewichtung | I `integration/test_dashboard_portfolio.py::test_portfolio_layout_and_callbacks`; R nur für die verbleibenden Typen (`test_portfolio_reference.py`) |
+| A-23 | Renditebasis des Portfolios | R `regression/test_portfolio_reference.py::test_window_equals_main_cleaning` (gleiche Historie); U `unit/test_portfolio.py::test_window_starts_at_latest_first_valid_return` |
+| A-24 | Zukünftige Portfoliorendite | U `unit/test_portfolio.py::test_future_returns_*` (keine Referenz, A-11) |
+| A-25 | Gültigkeit der Gewichte | R `regression/test_portfolio_reference.py` (Toleranz 0,001 wegen Rundung in `main`); U `unit/test_portfolio.py` |
+
 ## 6. Testergebnisse
 
 | Zeitpunkt | Ergebnis |
 |---|---|
 | AP 15 (2026-12-21, inkl. Nachtrag) | 596 grün, inkl. `slow` und `regression` |
 | AP 16 (2026-12-21) | 614 grün, inkl. `slow` und `regression` |
-| Regressionsprüfung Phase 9 | [offen] |
+| Regressionsprüfung Phase 8 (2026-12-22) | 621 grün (383 unit, 164 integration, 74 regression; 31 `slow`), keine übersprungenen Tests; nach der Korrektur des Thread-Befunds im Dashboard 623 grün; erweiterter R-Lauf über alle 36 Ticker: 305 grün |
 
 ## 7. Offene Punkte und Hinweise
 
 - `model_versions.evaluation_log_path` bleibt als ungenutzte Spalte (AP 16, X1). Sie kann bei einem späteren Migrationsschritt der Historientabellen entfallen.
 - Postgres-Wechsel: Die ID-Spalten sind für die Anpassung markiert (Q20j); das ist ein eigenes Vorhaben mit Neuaufbau (Q12).
 - Die Notebooks unter `notebooks/` sind nicht versioniert und nicht Teil der Anwendung. `arima_analysis.ipynb` nutzt `pmdarima`, `statsmodels` und `matplotlib`, die nicht mehr in `requirements.txt` stehen.
-- [offen: Ergebnisse der Regressionsprüfung und Restpunkte aus Phase 9]
+- Referenzdaten: Die Portfolio-Artefakte in `data/processed/` sind keine Referenz (H-03). Die features-Datei weicht beim Kurs um float32-Genauigkeit von `main` ab (H-04); die R-Tests rechnen deshalb mit dem Kurs aus `main`.
+- Regressionstests prüfen standardmäßig 3 Ticker (Q20m); der Lauf über alle 36 ist mit `QUANTX_REGRESSION_ALL=1` jederzeit wiederholbar.
+- [offen: Restpunkte aus Phase 9]

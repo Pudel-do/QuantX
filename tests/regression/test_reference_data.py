@@ -7,12 +7,17 @@ import pytest
 
 from tests.regression import reference
 from tests.regression.reference import (
+    ALL_TICKERS_ENV,
+    MAX_REL_QUOTE_DIFF,
+    REGRESSION_TICKERS,
     TEST_TICKERS,
     file_sha256,
     load_manifest,
     load_reference,
     reference_path,
+    regression_tickers,
     select_tickers,
+    with_main_quotes,
 )
 
 
@@ -80,3 +85,26 @@ def test_test_tickers_present_in_reference():
     assert set(TEST_TICKERS) <= set(quotes.columns)
     model_data = load_reference("data/processed/model_data.pkl")
     assert set(TEST_TICKERS) <= set(model_data)
+
+
+def test_regression_tickers_default_and_all(monkeypatch):
+    monkeypatch.delenv(ALL_TICKERS_ENV, raising=False)
+    assert regression_tickers() == TEST_TICKERS
+    monkeypatch.setenv(ALL_TICKERS_ENV, "1")
+    if not (reference.PROJECT_ROOT / reference.MAIN_QUOTES_FILE).exists():
+        pytest.skip("Referenzdatei fehlt")
+    all_tickers = regression_tickers()
+    assert len(all_tickers) == 36 and set(TEST_TICKERS) <= set(all_tickers)
+
+
+def test_features_quotes_close_to_main_quotes():
+    """H-04: `ADJUSTED_CLOSE` der features-Datei weicht höchstens um float32-Genauigkeit ab."""
+    trading = select_tickers(load_reference("features/daily_trading_data.pkl"), REGRESSION_TICKERS)
+    replaced = with_main_quotes(trading)
+    for ticker, data in trading.items():
+        data.index = pd.to_datetime(data.index)
+        original, main_quote = data["ADJUSTED_CLOSE"], replaced[ticker]["ADJUSTED_CLOSE"]
+        rel = ((original - main_quote).abs() / main_quote.abs()).max()
+        assert rel < MAX_REL_QUOTE_DIFF, ticker
+        unchanged = [c for c in data.columns if c != "ADJUSTED_CLOSE"]
+        pd.testing.assert_frame_equal(replaced[ticker][unchanged], data[unchanged])

@@ -5,13 +5,30 @@ nur für die Grafik vorwärts aufgefüllt (T1, `main:core/dashboard_adapter.py:5
 wie `main`. Portfolio (F-12.08, AP 14): historisch durchgezogen, Zukunft gestrichelt in der Farbe
 des Typs, Benchmark dünn. Technical und Backtesting (AP 15) wie `main`, mit Hinweisfiguren bei
 fehlenden Daten. Spalten tragen bereits die Beschriftung (Anzeigename), nicht den Ticker.
+
+Thread-Sicherheit (Befund der Abnahme Phase 8, 2026-12-22): Der Dash-Server führt Callbacks
+parallel in Threads aus. plotly express liest die prozessweit geteilte Standardvorlage und legt
+deren Unterobjekte (z. B. `template.data.bar`) beim ersten Zugriff ohne Sperre an
+(`plotly.basedatatypes.BasePlotlyType.__getitem__`). Zwei gleichzeitige erste Aufrufe überschreiben
+sich gegenseitig die Liste → `ValueError: Invalid value`. Alle Aufrufe von plotly express laufen
+deshalb über `_px` unter einer Sperre; `go.Figure` liest die Vorlage nur über eine Kopie.
 """
+
+import threading
 
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
 from dashboard.visuals.annotations import build_plotly_annotation
+
+_PX_LOCK = threading.Lock()
+
+
+def _px(chart, *args, **kwargs) -> go.Figure:
+    """Ruft eine Funktion von plotly express unter der Sperre auf (siehe Modul-Docstring)."""
+    with _PX_LOCK:
+        return chart(*args, **kwargs)
 
 
 def empty_figure(message: str = "Keine Daten für die Auswahl") -> go.Figure:
@@ -25,8 +42,8 @@ def cumulative_returns_figure(cum_rets: pd.DataFrame, start: str, end: str, cons
     if cum_rets.empty or cum_rets.columns.empty:
         return empty_figure()
     shown = cum_rets.ffill()  # nur Darstellung (T1)
-    fig = px.line(shown, x=shown.index, y=shown.columns,
-                  labels={"value": "Cumulative Returns", "variable": const_cols["asset"]})
+    fig = _px(px.line, shown, x=shown.index, y=shown.columns,
+              labels={"value": "Cumulative Returns", "variable": const_cols["asset"]})
     fig.add_annotation(**build_plotly_annotation(start, end))
     fig.update_layout(title="Cumulative Stock Returns", hovermode="x unified", title_x=0.5)
     fig.update_xaxes(title_text=const_cols["date"], tickformat="%Y-%m-%d")
@@ -37,7 +54,7 @@ def cumulative_returns_figure(cum_rets: pd.DataFrame, start: str, end: str, cons
 def correlation_heatmap(corr: pd.DataFrame) -> go.Figure:
     if corr.empty:
         return empty_figure()
-    fig = px.imshow(corr.round(2), text_auto=True, aspect="auto", color_continuous_scale="RdBu_r")
+    fig = _px(px.imshow, corr.round(2), text_auto=True, aspect="auto", color_continuous_scale="RdBu_r")
     fig.update_layout(title="Return Correlation Heatmap", title_x=0.5)
     return fig
 
@@ -134,8 +151,8 @@ def fundamentals_figure(table: pd.DataFrame, label: str) -> go.Figure:
     """Gruppierte Balken je Berichtsdatum und Kennzahl in EUR (F-12.13, V5)."""
     if table.empty or table.columns.empty:
         return empty_figure("Keine Fundamentaldaten")
-    fig = px.bar(table, barmode="group", labels={"value": "EUR", "report_date": "Report Date",
-                                                 "measure": "Measure"})
+    fig = _px(px.bar, table, barmode="group", labels={"value": "EUR", "report_date": "Report Date",
+                                                      "measure": "Measure"})
     fig.update_layout(title=f"Fundamentals for {label} (EUR)", title_x=0.5)
     fig.update_xaxes(type="category")
     return fig
@@ -145,9 +162,9 @@ def stock_infos_figure(data: pd.DataFrame) -> go.Figure:
     """Gruppierte Balken je Kennzahl über die Assets, Stichtag im Hover (F-12.14, V6)."""
     if data.empty:
         return empty_figure("Keine Stock-Infos für die Auswahl")
-    fig = px.bar(data, x="label", y="value", color="measure", barmode="group",
-                 hover_data={"as_of_date": True},
-                 labels={"label": "Asset", "value": "Value", "measure": "Measure", "as_of_date": "As of"})
+    fig = _px(px.bar, data, x="label", y="value", color="measure", barmode="group",
+              hover_data={"as_of_date": True},
+              labels={"label": "Asset", "value": "Value", "measure": "Measure", "as_of_date": "As of"})
     fig.update_layout(title="Stock Infos", title_x=0.5)
     return fig
 

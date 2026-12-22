@@ -1,7 +1,7 @@
 """R-Tests AP 07: Indikatoren und Renditen gegen die Referenzdaten aus `main` @ d9fe228.
 
-Eingabe: `features/daily_trading_data.pkl` (Tagesdaten je Ticker, echte Handelstage, EUR).
-Sie durchläuft `process_prices.process_asset` mit Währung EUR, also ohne FX (H-01).
+Eingabe: `features/daily_trading_data.pkl` (Tagesdaten je Ticker, echte Handelstage, EUR), mit dem
+Kurs aus `main` (`closing_quotes.csv`) an den gemeinsamen Tagen (`with_main_quotes`, H-04). Sie durchläuft `process_prices.process_asset` mit Währung EUR, also ohne FX (H-01).
 
 - F-05.03, F-06.02 gegen `data/processed/model_data.pkl` (H-02). `main` hat die Indikatoren
   auf denselben echten Handelstagen ab `model_start` = `base_start` = 2020-01-01 berechnet
@@ -13,7 +13,7 @@ Sie durchläuft `process_prices.process_asset` mit Währung EUR, also ohne FX (H
   Rendite hat, d. h. ohne Lücke in t und t-1 (A-06).
 
 Parameter wie in `main` (`parameter.legacy.json`): RSI/ATR/Vola 14, MACD 12/24, Kurs ADJUSTED_CLOSE.
-Ticker: Test-Ticker (Q20m).
+Ticker: Test-Ticker (Q20m); mit `QUANTX_REGRESSION_ALL=1` alle 36 (Y2).
 """
 
 from types import SimpleNamespace
@@ -23,7 +23,8 @@ import pandas as pd
 import pytest
 
 from pipeline.process_prices import process_asset
-from tests.regression.reference import TEST_TICKERS, load_reference, select_tickers
+from tests.regression.reference import (REGRESSION_TICKERS, load_reference, select_tickers,
+                                        with_main_quotes)
 
 pytestmark = pytest.mark.regression
 
@@ -46,7 +47,8 @@ def to_raw(trading_data: pd.DataFrame) -> pd.DataFrame:
 
 @pytest.fixture(scope="module")
 def processed():
-    trading = select_tickers(load_reference("features/daily_trading_data.pkl"))
+    trading = with_main_quotes(
+        select_tickers(load_reference("features/daily_trading_data.pkl"), REGRESSION_TICKERS))
     result = {}
     for ticker, data in trading.items():
         prices, returns, dropped = process_asset(to_raw(data), "EUR", SETTINGS, rates={})
@@ -56,9 +58,9 @@ def processed():
     return result
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_indicators_match_main_after_warmup(processed, ticker):
-    reference = select_tickers(load_reference("data/processed/model_data.pkl"))[ticker]
+    reference = select_tickers(load_reference("data/processed/model_data.pkl"), REGRESSION_TICKERS)[ticker]
     prices, returns = processed[ticker]
     days = reference.index
     assert days.isin(prices.index).all()
@@ -70,9 +72,9 @@ def test_indicators_match_main_after_warmup(processed, ticker):
                                    err_msg=f"{ticker} {ref_col}")
 
 
-@pytest.mark.parametrize("ticker", TEST_TICKERS)
+@pytest.mark.parametrize("ticker", REGRESSION_TICKERS)
 def test_daily_returns_match_main_on_days_without_gap(processed, ticker):
-    reference = select_tickers(load_reference("data/raw/stock_returns.csv"))[ticker]
+    reference = select_tickers(load_reference("data/raw/stock_returns.csv"), REGRESSION_TICKERS)[ticker]
     reference.index = pd.to_datetime(reference.index)
     reference = reference.dropna()  # NaN in main = Lücke in t oder t-1 (A-06)
     _, returns = processed[ticker]

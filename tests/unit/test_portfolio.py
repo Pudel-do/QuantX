@@ -182,6 +182,7 @@ def forecast_rows(ticker, as_of_price, values, first_target):
 
 
 def test_future_returns_step_one_from_actual_price():
+    """A-24: Schritt 1 = ln(F1 / Ist-Kurs am `as_of_date`) (keine Referenz in `main`, A-11)."""
     rows = forecast_rows("A", 100.0, [102.0, 101.0, 104.0], "2025-01-02")
     future = future_returns(rows, "2024-12-31")
     expected = np.log(np.array([102.0, 101.0, 104.0]) / np.array([100.0, 102.0, 101.0]))
