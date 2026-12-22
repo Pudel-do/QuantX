@@ -105,8 +105,8 @@ Status: ⏳ offen · 🔄 in Arbeit · 🧪 umgesetzt, Abnahme durch den Nutzer 
 | 12 | Dashboard-Grundgerüst | F-01.07, F-12.01–F-12.03, F-12.15, F-12.16, F-13.01, F-13.02 | `misc/utils.rename_dataframe`/`rename_dictionary`, `Visualization.py`, `layout_data.load_active_assets` | ✅ | `pytest` 475 grün (2026-12-20, inkl. `slow`); vom Nutzer abgenommen 2026-12-20 (Commit `cee7f39`) |
 | 13 | Market-Sektion | F-12.04–F-12.06 | Inline-Kumulierung und Altkennzahlen im Dashboard-Adapter, `dashboard/callbacks.py` | ✅ | `pytest` 486 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `023ba48`) |
 | 14 | Portfolio | F-10.01–F-10.08, F-11.01–F-11.05, F-12.07, F-12.08 | `core/portfolio_generator.py`, `get_equal_weights`, Schlüssel `equal` | ✅ | `pytest` 547 grün (2026-12-20, inkl. `slow` und R); vom Nutzer abgenommen 2026-12-20 (Commit `74c51f7`); Nachtrag N1–N5: `pytest` 555 grün, abgenommen 2026-12-20; Nachtrag N6/N7: `pytest` 560 grün, abgenommen 2026-12-20 (Commit `5d40b0c`) |
-| 15 | Technical und Backtesting | F-12.09–F-12.14 (+ Darstellung F-08.04) | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py`, `dashboard/sections/placeholders.py` | 🧪 | `pytest` 591 grün (2026-12-21, inkl. `slow` und R); Nachtrag W1–W4 und FutureWarning: `pytest` 596 grün; Abnahme durch den Nutzer offen |
-| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | ⏳ | – |
+| 15 | Technical und Backtesting | F-12.09–F-12.14 (+ Darstellung F-08.04) | Technical-/Backtesting-Teil von `main:core/dashboard_adapter.py`, `dashboard/sections/placeholders.py` | ✅ | `pytest` 591 grün (2026-12-21, inkl. `slow` und R); Nachtrag W1–W4 und FutureWarning: `pytest` 596 grün; vom Nutzer abgenommen 2026-12-21 (Commit `4857641`) |
+| 16 | Altcode-Bereinigung | F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.09 | alle Altteile mit Verbleib „ersetzt“/„entfällt“ (FUNCTION_MATRIX Kap. 4) | 🧪 | `pytest` 614 grün (2026-12-21, inkl. `slow` und R); Abnahme durch den Nutzer offen |
 
 ---
 
@@ -1208,7 +1208,7 @@ Anpassungswünsche des Nutzers nach der Abnahme von AP 14, vor AP 15.
 
 **Nächster Schritt:** AP 15 (siehe unten).
 
-### AP 15 – Technical und Backtesting · 🧪 umgesetzt, Abnahme durch den Nutzer offen
+### AP 15 – Technical und Backtesting · ✅ abgenommen 2026-12-21 (Commit `4857641`)
 
 Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP 15 mit Zusatz aus AP 11b), 6; FUNCTION_MATRIX F-12.09–F-12.14, F-08.04, F-08.05, A-02, A-07, A-14, A-21; PROJECT_ANALYSIS Q4/Q4c, Q5c-Nachtrag, Q7/Q7b/Q7c, Q10, Q11, Q17f, Q18d, Q19e, Q19i, Q20i; Quellcode `core/dashboard_adapter.py`, `core/strategy.py`, `core/metrics.py`, `dashboard/`, `sql/dashboard/`; Altlogik `main:core/dashboard_adapter.py:253-551, 609-677`.
 
@@ -1277,7 +1277,7 @@ Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 0, 1, 5 (AP
    ```
    → entspricht den Optionen der Modellauswahl (RMSE, ★ bei `is_selected = 1`).
 
-#### Nachtrag W1–W4 und Korrektur FutureWarning · 🧪 umgesetzt, Abnahme durch den Nutzer offen
+#### Nachtrag W1–W4 und Korrektur FutureWarning · ✅ abgenommen 2026-12-21 (Commit `4857641`)
 
 Anpassungswünsche des Nutzers nach der Prüfung von AP 15 (2026-12-21).
 
@@ -1309,4 +1309,70 @@ Anpassungswünsche des Nutzers nach der Prüfung von AP 15 (2026-12-21).
    - Histogramm ändert sich beim Verschieben des Reglers.
 3. Backtesting mit einem Asset, dessen Prognosen noch keine Ist-Kurse haben (z. B. direkt nach dem ersten Forecast-Lauf) → keine FutureWarning mehr im Terminal.
 
-**Nächster Schritt:** Abnahme von AP 15 durch den Nutzer einschließlich Nachtrag W1–W4 (Checklisten oben), Commit durch den Nutzer; danach AP 16 (Altcode-Bereinigung), Vorbereitung in einer neuen Sitzung nach Abschnitt 1.
+**Abnahme (Nutzer, 2026-12-21):** AP 15 einschließlich Nachtrag W1–W4 abgenommen, Commit `4857641`.
+
+**Nächster Schritt:** AP 16 (siehe unten).
+
+### AP 16 – Altcode-Bereinigung · 🧪 umgesetzt 2026-12-21, Abnahme offen
+
+Vorbereitet nach Abschnitt 1 (Liste ab Phase 5): MIGRATION_PLAN Kap. 5 (AP 16), 6.3; FUNCTION_MATRIX Kap. 4, F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06, F-X.07, F-X.09; die Abschnitte „Ersetzte Altteile“ aller APs in diesem Status; Abhängigkeitsprüfung per `git grep` und AST über alle versionierten `.py`-Dateien.
+
+**Befunde (Abhängigkeitsprüfung, verifiziert):**
+- Kein Modul des neuen Codes importiert Altmodule. Ausnahme war `core/finance_adapter.py`: Es brauchte aus `misc/utils.py` nur `get_last_business_day`.
+- Kein Test importiert Altcode. Die eingefrorenen Kopien in `tests/regression/legacy/` haben keine Abhängigkeit auf Projektmodule und bleiben erhalten (Kap. 6.3).
+- Die `.pkl`-Referenzdateien in `data/` und `features/` enthalten nur pandas- und numpy-Objekte (per `pickletools` geprüft). Das Löschen der Altmodule macht sie also nicht unlesbar.
+- `matplotlib` nutzte nur der Altteil von `misc/utils.py`. `alpha_vantage` und `bs4` waren ungenutzte Importe in `core/finance_adapter.py`, `pmdarima` gehörte zu `ArimaModel` in `core/legacy_models.py` und `mttkinter` zu `ForecastModeling.py`. `tensorflow` wird nicht direkt importiert, ist aber das Keras-Backend und bleibt.
+- `db/connections.py` wurde nirgends importiert. `core/asset_adapter.py` gab es auf `013` nicht mehr (AP 03).
+- Alle vier Einstiegspunkte rufen `setup_logging()` selbst in `main()` auf. Der Import-Nebeneffekt in `core/logging_config.py` ist damit überflüssig.
+- `model_versions.evaluation_log_path` wird nirgends befüllt (offen seit AP 11b, N7), steht aber im Schema, im Repository und in zwei Tests.
+- Die Notebooks unter `notebooks/` sind nicht versioniert und importieren keinen gelöschten Projektcode. `arima_analysis.ipynb` nutzt `pmdarima` und `matplotlib`.
+- Verbleibende Nennungen der Altmodule sind Herkunftsangaben in Docstrings (`main:…`) und bleiben.
+
+**Entscheidungen bei der Vorbereitung (Nutzer, 2026-12-21: X1–X5 übernommen):**
+1. X1 `model_versions.evaluation_log_path` bleibt als ungenutzte Spalte, mit Kommentar in der DDL. Kein Migrationsschritt (Q20n), keine Änderung für bestehende Datenbanken.
+2. X2 `db/connections.py` (ungenutzt) wird mitgelöscht.
+3. X3 Neuer Test `tests/unit/test_no_legacy_code.py` sichert die Bereinigung dauerhaft ab.
+4. X4 Der Nutzer deinstalliert die entfernten Pakete in `.venv` und führt danach die Tests aus. `matplotlib` darf für die Notebooks installiert bleiben. Korrektur 2026-12-22: `beautifulsoup4` bleibt installiert, weil `yfinance` es braucht.
+5. X5 `MIGRATION_REPORT.md` als Gerüst mit den belegten Fakten; Abschluss in Phase 9.
+
+**Gelöschte Dateien:**
+- Altskripte: `GetAndProcessData.py`, `DataAnalysis.py`, `ForecastModeling.py`, `PortfolioConstruction.py`, `RunPipeline.py`, `Visualization.py`.
+- `core/file_adapter.py`, `core/portfolio_generator.py`, `core/legacy_models.py` (`OneStepLSTM` alt, `MultiStepLSTM`, `ArimaModel`, `DummyModel`, altes Tuning), `core/legacy_base_model.py`.
+- `dashboard/callbacks.py`, `dashboard/layout_data.py`, `db/connections.py`.
+- `scripts/` (nur leere `__init__.py` in `scripts/`, `scripts/ingest/`, `scripts/process/`).
+
+**Geänderte und neue Dateien:**
+- `misc/utils.py`: nur noch `get_last_business_day`. Entfernt sind alle Altfunktionen (`calculate_returns`, `calc_*`, `cumulate_returns`, `rename_*`, `harmonize_tickers`, `ts_train_test_split`, `get_business_day`, `get_best_modelid`, `get_latest_modelid`, `get_future_returns`, `get_log_path`, `create_in_pred_fig`, `plot_to_image`, `get_list_intersection`, `read_json`; Konfiguration läuft über `config/settings.py`) und der `matplotlib`-Import.
+- `core/finance_adapter.py`: Modul-Docstring; entfernt sind `get_last_quote` (F-02.03), `get_company_name`, `_quote_converter`, `_fundamental_converter`, `fx_config`/`read_json` und die Importe `alpha_vantage`/`bs4`. Unverändert bleiben `get_trade_data`, `get_fx_history`, `get_stock_infos`, `get_fundamental`, `has_fmp_api_key`, `mask_secret`, `_establish_fmb_connection`, `_download_data`.
+- `core/logging_config.py`: kein `setup_logging()` mehr beim Import (F-X.07).
+- `requirements.txt`: `alpha_vantage`, `beautifulsoup4`, `pmdarima`, `mttkinter` und `matplotlib` entfernt; Kommentar zu `tensorflow` als Keras-Backend. `requirements-dev.txt` unverändert.
+- `sql/schema/12_model_versions.sql`: Kommentar „ungenutzt seit AP 16“ an `evaluation_log_path` (X1). Er wirkt nur bei neu angelegten Datenbanken, bestehende bleiben unverändert.
+- neu `tests/unit/test_no_legacy_code.py` (X3).
+- neu `MIGRATION_REPORT.md` (Gerüst, X5).
+- Doku: MIGRATION_PLAN (Kap. 1.2, AP 16 Entscheidungen, Kap. 6.3), FUNCTION_MATRIX (F-X.09, Kap. 4 mit Stand nach AP 16, `db/connections.py`, entfernte Pakete), dieser Status (außerdem AP 15 als abgenommen markiert).
+
+**Ersetzte Altteile:** alle Altteile mit Verbleib „ersetzt“ oder „entfällt“ aus FUNCTION_MATRIX Kap. 4 sind gelöscht. Damit sind F-02.03, F-04.04, F-07.11, F-08.06, F-09.11, F-10.09, F-11.06 und F-X.09 umgesetzt.
+
+**Optimierungen:** keine.
+
+**Tests (2026-12-21):** `pytest` → 614 bestanden (18 neu), auch mit `-W error::FutureWarning`, inkl. `slow` und `regression`.
+- U `test_no_legacy_code.py` (18): Jede gelöschte Datei fehlt. Ein AST-Scan aller Projektdateien außer `.venv`, Daten, Notebooks und `tests/regression/legacy/` findet keinen Import der gelöschten Module und keinen Import von `alpha_vantage`, `bs4`, `pmdarima`, `mttkinter`, `matplotlib`. Der Scan erfasst die Kernmodule. `misc/utils.py` enthält nur `get_last_business_day`. Ein Neuladen von `core.logging_config` ändert Handler und Level des Root-Loggers nicht, erst `setup_logging()` setzt INFO.
+- Gegenprobe: Ein vorübergehend eingefügtes `import pmdarima` in `misc/schema_utils.py` lässt den Scan fehlschlagen (danach wiederhergestellt).
+- Alle übrigen Tests sind unverändert grün, insbesondere `tests/unit/test_raw_prices.py` (nutzt `finance_adapter.get_last_business_day`) und die R-Tests gegen die eingefrorenen Kopien.
+
+**Abnahme-Checkliste (Nutzer, Q20l):**
+1. Entfernte Pakete in `.venv` deinstallieren (X4):
+   ```
+   .venv/Scripts/python.exe -m pip uninstall -y alpha_vantage pmdarima mttkinter
+   ```
+   `beautifulsoup4` **nicht** deinstallieren (Korrektur 2026-12-22, siehe Befund bei der Abnahme). Danach `.venv/Scripts/python.exe -m pip check` → „No broken requirements found.“
+   `matplotlib` darf bleiben (Notebooks). Wer `notebooks/arima_analysis.ipynb` weiter nutzen will, lässt auch `pmdarima` installiert; die Anwendung braucht es nicht.
+2. `.venv/Scripts/python.exe -m pytest` → 614 bestanden (etwa 8–11 Minuten), danach `git status` → keine neuen Dateien außer den hier genannten.
+3. `.venv/Scripts/python.exe run_pipeline.py` → Lauf `success`, Log-Ausgaben wie bisher in der Konsole (Logging kommt jetzt nur aus `main()`).
+4. `.venv/Scripts/python.exe run_forecast_pipeline.py` → Lauf `success`.
+5. Laufende Instanz von `app.py` beenden (`netstat -ano | findstr :8050`), dann `.venv/Scripts/python.exe app.py` → alle vier Sektionen (Market, Portfolio, Technical, Backtesting) laden ohne Fehler im Terminal.
+6. Optional `.venv/Scripts/python.exe run_maintenance.py --help` → Unterbefehle wie bisher.
+
+**Befund bei der Abnahme (Nutzer, 2026-12-22):** Nach der Deinstallation laut ursprünglicher Checkliste brach `run_pipeline.py` mit `ModuleNotFoundError: No module named 'bs4'` ab. Ursache: `yfinance` 0.2.61 hängt selbst von `beautifulsoup4>=4.11.1` ab (`Requires-Dist` in den Paketmetadaten). Der Projektcode importiert `bs4` nicht; der Eintrag in `requirements.txt` war trotzdem der einzige Hinweis auf das Paket, und die Checkliste hätte es nicht zur Deinstallation nennen dürfen. Behoben durch die Neuinstallation von `beautifulsoup4==4.12.3` in `.venv`; `pip check` meldet danach keine fehlenden Abhängigkeiten, der Import von `yfinance` und `core.finance_adapter` funktioniert. `requirements.txt` bleibt ohne den Eintrag, weil es nur direkte Abhängigkeiten führt (Q20h) und `pip install -r requirements.txt` das Paket über `yfinance` mitinstalliert. Der Abschnitt zu X4 und Schritt 1 der Checkliste sind korrigiert; `alpha_vantage`, `pmdarima` und `mttkinter` braucht laut `pip check` kein installiertes Paket. Ohne `bs4` scheitern auch die Tests, die `core.finance_adapter` importieren, schon beim Sammeln (z. B. `tests/unit/test_raw_prices.py`, gegengeprüft); Schritt 2 ist deshalb nach der Neuinstallation zu wiederholen.
+
+**Nächster Schritt:** Abnahme durch den Nutzer, Commit durch den Nutzer. Danach Phase 9: Regressionsprüfung (CLAUDE.md §9, Schritt 8) und Abschluss von `MIGRATION_REPORT.md`.

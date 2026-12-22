@@ -1,15 +1,19 @@
-import os
-import pandas as pd
-import numpy as np
-import yfinance as yf
-import requests
-import warnings
+"""Externe Quellen (Yahoo Finance, Financial Modeling Prep): nur Abruf, keine Umrechnung (Q3).
+
+Seit AP 16 (F-X.09) ohne die abgelösten Teile: Live-Kurs `get_last_quote` (F-02.03, A-08),
+`get_company_name` (→ `assets.short_name`), `_quote_converter`/`_fundamental_converter`
+(→ `process_prices`/`process_fundamentals` über `fx_rates`) und die ungenutzten Importe
+`alpha_vantage`/`bs4`.
+"""
+
 import logging
-from core import logging_config
-from alpha_vantage.fundamentaldata import FundamentalData
-from datetime import datetime
-from bs4 import BeautifulSoup
-from misc.utils import *
+import os
+
+import pandas as pd
+import requests
+import yfinance as yf
+
+from misc.utils import get_last_business_day
 
 FMP_BASE_URL = "https://financialmodelingprep.com/stable"
 FMP_API_KEY_VAR = "API_KEY_FMP"
@@ -23,7 +27,6 @@ class FmpRequestError(Exception):
 class FinanceAdapter:
     def __init__(self, tick):
         self.tick = tick
-        self.fx_config = read_json("exchange_rates.json")
 
     def get_trade_data(self, start):
         """Kurs- und Volumendaten eines Tickers von Yahoo Finance in
@@ -60,39 +63,6 @@ class FinanceAdapter:
             return pd.Series(dtype=float)
         return data["Close"]
 
-    def get_last_quote(self):
-        actual_date = datetime.now()
-        actual_business_date = get_business_day(date=actual_date)
-        quotes = self._download_data(
-            ticker=self.tick,
-            start=actual_business_date,
-            end=None
-        )
-        if quotes.empty:
-            logging.warning(f"No actual quote data available for ticker {self.tick}")
-            actual_business_date = pd.Timestamp(actual_business_date)
-            previous_business_date = actual_business_date - pd.offsets.BDay(1)
-            previous_business_date = previous_business_date.strftime(format="%Y-%m-%d")
-            quotes = self._download_data(
-                ticker=self.tick,
-                start=previous_business_date,
-                end=None
-        )
-        elif len(quotes) > 1:
-            logging.warning(f"Multiple quote data available for ticker {self.tick}")
-            quotes = quotes.iloc[-1, :]
-        else:
-            pass
-        try:
-            currency = yf.Ticker(self.tick).info["currency"]
-        except KeyError:
-            logging.error(f"Currency information error for ticker {self.tick}")
-            return quotes
-        base_currency = self.fx_config["base_currency"]
-        if not currency == base_currency:
-            quotes = self._quote_converter(quotes, currency)
-        return quotes
-    
     def get_stock_infos(self):
         """Function extracts set of actual stock information
 
@@ -127,17 +97,6 @@ class FinanceAdapter:
         message = str(message)
         return message.replace(api_key, "***") if api_key else message
     
-    def get_company_name(self):
-        """Function returns company name for given tick
-
-        :return: Company name
-        :rtype: String
-        """
-        tick_info = yf.Ticker(self.tick).info
-        name = tick_info["shortName"]
-        name = " ".join(name.split())
-        return name
-
     def _establish_fmb_connection(self, fd_kpi):
         """Abruf eines FMP-Endpunkts (jährlich, ohne `period`-Parameter, Q10a).
 
@@ -176,94 +135,6 @@ class FinanceAdapter:
             logging.warning(f"FMP request {fd_kpi} for {self.tick} returned no data: {message}")
             return []
         return body
-        
-    def _fundamental_converter(self, fd_list):
-        """Converts fundamental data values to defined base currency. 
-        Fundamental data values for conversion refers to all integer data values. 
-        All other fundamental data is adopted from raw value
-
-        :param fd_list: List containing fundamental data for selected perido
-        :type fd_list: List
-        :return: Converted fundamental data to base currency
-        :rtype: List
-        """
-        fd_list_converted = []
-        for item in fd_list:
-            fx_ticker_mapping = self.fx_config["currency_ticker"]
-            currency = item["reportedCurrency"]
-            fd_start_date = get_business_day(item["date"])
-            fd_end_date = pd.to_datetime(fd_start_date)
-            fd_end_date = fd_end_date + pd.offsets.BDay(1)
-            fd_end_date = fd_end_date.strftime(format="%Y-%m-%d")
-            try:
-                fx_ticker = fx_ticker_mapping[currency]
-                try:
-                    fx_rate = self._download_data(
-                        ticker=fx_ticker,
-                        start=fd_start_date,
-                        end=fd_end_date
-                    )
-                    converter = float(fx_rate["Close"].values)
-                except KeyError:
-                    logging.error(f"Exchange rate download failed for {fx_ticker}")
-            except KeyError:
-                logging.warning(f"Ticker {currency} not in config file")
-                converter = 1
-            fd_dict = {
-                key: value * converter if isinstance(value, int) \
-                    and not currency == self.fx_config["base_currency"] \
-                    else value for key, value in item.items()
-                    }
-            fd_list_converted.append(fd_dict)
-        return fd_list_converted
-
-
-    def _quote_converter(self, data, currency):
-        """Function converts stock quote data to base currency. 
-        Volume columns remains unchanged.
-
-        :param data: Minimum, maximum, open, close, adjusted close and volume stock data
-        :type data: Dataframe
-        :param currency: Currency from stock for fx ticker mapping
-        :type currency: String
-        :return: Converted stock quote data to base currency
-        :rtype: Dataframe
-        """
-        fx_ticker_mapping = self.fx_config["currency_ticker"]
-        try:    
-            fx_ticker = fx_ticker_mapping[currency]
-            try:
-                if len(data) > 1:
-                    start = data.index[0]
-                    end = data.index[-1]
-                    fx_rate = self._download_data(
-                        ticker=fx_ticker,
-                        start=start,
-                        end=end
-                    )["Close"]
-                    converter = pd.DataFrame(index=data.index)
-                    converter = converter.join(fx_rate)
-                    converter = converter.ffill()
-                    converter = np.array(converter).flatten()
-                else:
-                    start = data.index[0]
-                    start = start.strftime(format="%Y-%m-%d")
-                    fx_rate = self._download_data(
-                        ticker=fx_ticker,
-                        start=start,
-                        end=None
-                    )["Close"] 
-                    converter = fx_rate.iloc[0]
-            except KeyError:
-                logging.error(f"Exchange rate download failed for {fx_ticker}")
-        except KeyError:
-            logging.warning(f"Ticker {currency} not in config file")
-            converter = np.ones(shape=(len(data), ))
-
-        gen = (col for col in data.columns if not col == "Volume")
-        for col in gen:
-            data[col] = data[col] * converter
-        return data
 
     def _download_data(self, ticker, start, end):
         """Einzelabruf eines Tickers mit einstufigen Spalten; `end=None` = bis heute.

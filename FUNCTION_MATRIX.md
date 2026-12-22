@@ -238,7 +238,7 @@ Codeverweise `main:core/dashboard_adapter.py` gelten nur für `main`; die Datei 
 | F-X.06 | Konfigurationsvorlage und Prüfung | – (`parameter.json` gitignored, keine Prüfung) | ✘ | versionierte Vorlage `config/parameter.example.json` (alle Schlüssel, neutrale Standardwerte); `parameter.json` bleibt lokal, fehlt sie: Abbruch mit Hinweis, kein automatisches Kopieren; Konfigurationsmodul lädt und prüft einmal (Pflichtschlüssel, Typen, unbekannte Schlüssel, Regeln über mehrere Werte) ohne neue Abhängigkeit; Abbruch vor dem ersten Schreibzugriff mit allen Fehlern, in allen drei Einstiegspunkten | Neu | Q20g, 9.8 | F-X.05 | U | – || AP 01 |
 | F-X.07 | Einstiegspunkte: Umgebung und Logging | Logging über den Import von `core/logging_config` | ◐ `load_dotenv` nur in `app.py`, `run_pipeline.py` setzt `DB_TYPE` voraus; Logging nur indirekt über Importe konfiguriert (PA §3.4, 9.6) | `load_dotenv()`, Logging-Setup und Laden der Konfiguration in der Startfunktion aller drei Einstiegspunkte, nicht beim Import; fehlendes `DB_TYPE` → klare Fehlermeldung; `SQLITE_PATH`-Standard relativ zum Projekt; Import-Nebeneffekt in `core/logging_config.py` entfällt mit F-X.09 | Anpassen | Q20h, 9.6 | – | I | – || AP 01 |
 | F-X.08 | Test-Infrastruktur | keine Tests | ✘ (kein `pytest`; `requirements.txt` UTF-16, ohne `SQLAlchemy`, `python-dotenv`) | `requirements.txt` (UTF-8, direkte Abhängigkeiten, Versionen aus `.venv`) und `requirements-dev.txt` (`pytest`); `tests/` mit `unit/`, `integration/`, `regression/`; Fixture für eine temporäre SQLite-DB mit Rücksetzen der Engine und Schutzprüfung gegen `db/data.db`; Referenzdaten aus `data/`/`features/` mit versioniertem Prüfsummen-Manifest, `skip` bei Fehlen; Marker `regression` und `slow` | Neu | Q20h, CLAUDE.md §8, 9.8, H-01, H-02 | F-X.01 | U, I | – || AP 01 |
-| F-X.09 | Altcode-Bereinigung | – | Altcode unverändert im Arbeitsverzeichnis | abschließendes Arbeitspaket nach grünen Regressionstests: Abhängigkeitsprüfung, dann Löschung der Altteile aus Kap. 4 nur nach Freigabe | Entfällt | Q14, Q6e | alle übrigen Zeilen | R | – || AP 16 |
+| F-X.09 | Altcode-Bereinigung | – | Altcode unverändert im Arbeitsverzeichnis | abschließendes Arbeitspaket nach grünen Regressionstests: Abhängigkeitsprüfung, dann Löschung der Altteile aus Kap. 4 nur nach Freigabe (umgesetzt in AP 16, 2026-12-21) | Entfällt | Q14, Q6e | alle übrigen Zeilen | R | – || AP 16 |
 
 ---
 
@@ -305,6 +305,8 @@ Schema bezogen auf `013`. Tabellennamen mit „(Name offen)“ werden bei der Um
 
 Verbleib: **ersetzt** (Funktion wandert an die Zielstelle, Altteil wird bereinigt) · **angepasst** (Modul bleibt, wird geändert) · **entfällt**.
 
+**Stand nach AP 16 (2026-12-21):** Alle Altteile mit Verbleib „ersetzt“ oder „entfällt“ sind gelöscht, ebenso das ungenutzte `db/connections.py` (X2) und die Zwischenablage `core/legacy_models.py`/`core/legacy_base_model.py` (L1). In `misc/utils.py` bleibt nur `get_last_business_day`; `get_business_day` entfällt. `core/finance_adapter.py` enthält nur noch die genutzten Methoden. `model_versions.evaluation_log_path` bleibt als ungenutzte Spalte (X1). Abgesichert durch `tests/unit/test_no_legacy_code.py`.
+
 | Altteil | Verbleib | Ziel-ID |
 |---|---|---|
 | `GetAndProcessData.get_merged_quotes` | ersetzt | F-02.01, F-03.01, F-04.02 |
@@ -368,7 +370,7 @@ Verbleib: **ersetzt** (Funktion wandert an die Zielstelle, Altteil wird bereinig
 | `db/init_tables.py` | angepasst | F-X.01 |
 | `misc/schema_utils.drop_all_tables`, `init_schema`, `write_sql` | angepasst | F-X.01, F-X.02 |
 | `run_pipeline.py` | angepasst | F-X.03 |
-| `core/logging_config.py` | angepasst (Import-Nebeneffekt entfällt mit F-X.09) | F-X.07 |
+| `core/logging_config.py` | angepasst (Import-Nebeneffekt in AP 16 entfernt) | F-X.07 |
 | `db/engine.py` (`SQLITE_PATH`-Standard, Rücksetzen von `_ENGINE` für Tests) | angepasst | F-X.07, F-X.08 |
 | `app.py` (`load_dotenv`, `create_app` beim Import) | angepasst | F-X.07, F-12.01 |
 | `config/constant.json`: Abschnitte `datamodel`, `columns` | entfällt | F-X.05 (Q14) |
@@ -376,6 +378,8 @@ Verbleib: **ersetzt** (Funktion wandert an die Zielstelle, Altteil wird bereinig
 | Leere Ordner `scripts/ingest`, `scripts/process` | entfällt | F-X.09 |
 | `core/file_adapter.py` (gesamt: `save_*`, `load_*`, `_dir_check`) | entfällt | F-09.03, F-12.01, F-X.09 |
 | `misc/utils.get_list_intersection` (ungenutzt [V]) | entfällt | F-X.09 |
+| `db/connections.py` (ungenutzt [V], ergänzt in AP 16) | entfällt | F-X.09 |
+| `requirements.txt`: `alpha_vantage`, `beautifulsoup4`, `pmdarima`, `mttkinter`, `matplotlib` (ergänzt in AP 16; `beautifulsoup4` bleibt als Abhängigkeit von `yfinance` installiert) | entfällt | F-X.08, F-X.09 |
 
 ---
 

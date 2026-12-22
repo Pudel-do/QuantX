@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS model_versions (
     eval_n_obs INTEGER,
     artifact_dir TEXT,
     training_log_path TEXT,
-    evaluation_log_path TEXT,
+    evaluation_log_path TEXT,                -- ungenutzt seit AP 16 (Q5c, X1): bleibt für bestehende Datenbanken erhalten, wird nicht befüllt
     artifacts_removed BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN NOT NULL DEFAULT false,
     activated_at TIMESTAMP,

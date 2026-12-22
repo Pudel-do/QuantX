@@ -78,7 +78,7 @@ Regeln: Fachlogik kennt weder DB noch Dash (CLAUDE.md §5, F-10.08). Das Dashboa
 | `config/settings.py` | neu (**E-02**) | Laden und Prüfen von `parameter.json`/`constant.json` (Q20g), ab AP 06 auch `exchange_rates.json` (Basiswährung, Ausnahmen zur FX-Ticker-Regel; Entscheidung G1); liefert ein Konfigurationsobjekt an die Einstiegspunkte | F-X.05, F-X.06 |
 | `config/parameter.example.json` | neu | versionierte Vorlage (Kap. 3) | F-X.06 |
 | `core/logging_config.py` | angepasst | `setup_logging()` wird von den Einstiegspunkten aufgerufen | F-X.07 |
-| `db/engine.py`, `db/connections.py` | angepasst | `SQLITE_PATH` relativ zum Projekt; Rücksetzen der Engine für Tests | F-X.07, F-X.08 |
+| `db/engine.py` (`db/connections.py` ungenutzt, in AP 16 gelöscht, X2) | angepasst | `SQLITE_PATH` relativ zum Projekt; Rücksetzen der Engine für Tests | F-X.07, F-X.08 |
 | `db/init_tables.py` | angepasst | Schema anlegen (`CREATE … IF NOT EXISTS`), Views anlegen; kein `env` | F-X.01 |
 | `misc/schema_utils.py` | angepasst | generische Helfer: Tabellen über `sqlalchemy.inspect`, `upsert(table, keys, df)`, `replace_for_asset(table, asset_id, df)`, `read_sql` | F-X.01, F-X.02 |
 | `db/repositories/` | neu (**E-01**) | ein Repository je Datenbereich: `assets`, `prices`, `fx_rates`, `fundamentals`, `stock_infos`, `ma_strategy`, `model_configs`, `model_versions`, `forecasts`, `pipeline_runs`; `AssetRepository` zieht aus `core/asset_adapter.py` hierher | F-01.x, F-03.x, F-X.04, F-09.x |
@@ -89,7 +89,7 @@ Regeln: Fachlogik kennt weder DB noch Dash (CLAUDE.md §5, F-10.08). Das Dashboa
 | `core/strategy.py` | neu | MA-Backtest, Grid-Optimierung (Q4) | F-05.04, F-05.05 |
 | `core/portfolio.py` | neu (ersetzt `core/portfolio_generator.py`) | gemeinsames Fenster, Portfoliorendite, Optimierer, Gewichte, Long-Positionen, zukünftige Rendite, Custom-Umverteilung (Q20b–Q20d) | F-10.01–F-10.07, F-11.01–F-11.05 |
 | `core/model_configs.py` | neu | Standardwerte zusammenführen, Normalisieren, Fingerabdruck, Prüfung (Q19h) | F-09.01 |
-| `core/base_model.py`, `core/models.py` | angepasst (Altcode bis AP 16 unverändert in `core/legacy_base_model.py`/`core/legacy_models.py`, Entscheidung L1 in AP 10) | nur `OneStepLSTM`: Aufteilung, Skalierung, Netz, Training, Prognose, Holdout-Bewertung, Artefakte speichern/laden | F-07.01–F-07.08, F-08.01, F-09.03 |
+| `core/base_model.py`, `core/models.py` | angepasst (Altcode lag bis AP 16 unverändert in `core/legacy_base_model.py`/`core/legacy_models.py`, Entscheidung L1 in AP 10; in AP 16 gelöscht) | nur `OneStepLSTM`: Aufteilung, Skalierung, Netz, Training, Prognose, Holdout-Bewertung, Artefakte speichern/laden | F-07.01–F-07.08, F-08.01, F-09.03 |
 | `core/dashboard_adapter.py` | angepasst (**E-04**) | Lesen über Views, Cache mit `run_id`, Anzeigename, Aufruf der Fachlogik; liefert DataFrames, keine Figuren | F-13.02, F-01.07 |
 | `pipeline/ingest_assets.py` | angepasst | Assets anlegen, Stammdaten und Stock-Infos aus einem `.info`, Flags | F-01.01–F-01.05, F-14.04, F-14.05 |
 | `pipeline/ingest_raw_prices.py` | angepasst | Rohpreise in Originalwährung, Upsert | F-02.01, F-03.01 |
@@ -411,6 +411,13 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Tests:** vollständige Testsuite einschließlich `regression` und `slow` grün; beide Pipelines und Dashboard laufen.
 - **Abnahme:** keine Altteile mehr; MIGRATION_REPORT.md vorbereitet.
 - **Risiken:** übersehene Abhängigkeit → Abhängigkeitsprüfung per Suche und Testlauf.
+- **Entscheidungen bei der Umsetzung (2026-12-21, Nutzer: X1–X5 übernommen):**
+  - X1: `model_versions.evaluation_log_path` bleibt als ungenutzte Spalte (Kommentar in der DDL, Q5c). Kein Migrationsschritt, weil Historientabellen ihre Struktur nur per Migration ändern (Q20n) und die leere Spalte nicht stört.
+  - X2: `db/connections.py` war ungenutzt und wird mitgelöscht.
+  - X3: `tests/unit/test_no_legacy_code.py` sichert die Bereinigung ab (gelöschte Dateien fehlen, kein Import von Altmodulen oder entfernten Abhängigkeiten außerhalb von `tests/regression/legacy/`, `core.logging_config` ohne Import-Nebeneffekt).
+  - X4: Der Nutzer deinstalliert die entfernten Pakete in `.venv` und führt die Tests danach aus; `matplotlib` darf für die Notebooks installiert bleiben. Korrektur 2026-12-22: `beautifulsoup4` bleibt installiert (Abhängigkeit von `yfinance`), steht aber als indirekte Abhängigkeit nicht in `requirements.txt`.
+  - X5: `MIGRATION_REPORT.md` wird als Gerüst mit den belegten Fakten angelegt und in Phase 9 abgeschlossen.
+  - `core/asset_adapter.py` gab es auf `013` nicht mehr (in AP 03 nach `db/repositories/assets.py` umgezogen); `misc/utils.py` behält nur `get_last_business_day` (genutzt von `core/finance_adapter.py`).
 
 ## 6. Übergreifende Themen
 
@@ -428,7 +435,7 @@ Gemeinsam für alle APs: Ablauf nach Regel 7 und Kap. 6.1; ersetzte Altteile wer
 - **Strukturänderungen an `assets` und Historientabellen (Q20n):** nie per Neuaufbau, sondern per Migrationsschritt, der die Zeilen samt IDs erhält (`ALTER TABLE … ADD/RENAME/DROP COLUMN` bzw. Umkopieren in einer Transaktion); als Unterbefehl von `run_maintenance.py` mit Rückfrage, mit Test auf der Test-DB und Sicherungskopie von `db/data.db` durch den Nutzer. Nach dem Plan ist nach AP 03 keine solche Änderung vorgesehen.
 - Nach einem Neuaufbau lädt der nächste Datenlauf alles neu. Die Werte können wegen rückwirkend angepasster `adj_close` von früheren Ständen abweichen; Regressionstests stützen sich deshalb nie auf die Datenbank, sondern auf `data/` und `features/`.
 
-### 6.3 Altcode bis AP 16
+### 6.3 Altcode bis AP 16 (in AP 16 entfernt)
 - Altskripte bleiben unverändert im Arbeitsverzeichnis. Ab AP 01 sind sie wegen der neuen Konfiguration nicht mehr lauffähig; das schützt `data/` und `features/` zusätzlich vor dem Überschreiben.
 - Tests importieren keinen Altcode. Wo ein R-Test die Logik aus `main` braucht und die Referenzdateien nicht genügen (F-05.04 je Kombination, Altformeln in AP 08), wird die reine Funktion als **eingefrorene Kopie** unter `tests/regression/legacy/` abgelegt, mit Quellverweis (`main` @ `d9fe228`, Datei und Zeilen). Diese Kopien bleiben nach AP 16 als Testreferenz erhalten.
 
