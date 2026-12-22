@@ -1498,3 +1498,5 @@ Rückfragen des Nutzers nach der Abnahme von Phase 8 (2026-12-22).
 - Abschnitt 9 beschreibt jetzt das Migrationsergebnis, Abschnitt 10 die offenen Punkte aus MIGRATION_REPORT §9.
 
 **Ergebnis:** Die Migration ist nach CLAUDE.md §9 abgeschlossen. Commit durch den Nutzer; über eine Übernahme nach `main` entscheidet der Nutzer (CLAUDE.md §6).
+
+**Nachtrag – README.md erstellt (2026-12-22, Auftrag des Nutzers):** neue Datei im klassischen Aufbau (Features, Tech Stack, Projektstruktur, Voraussetzungen, Installation, Konfiguration, Nutzung und Wartung, Datenmodell, Tests, Dokumentation, Disclaimer), Sprache Englisch wie PROJECT_OVERVIEW. Inhalte gegen Code geprüft (Kommandozeilenoptionen, Umgebungsvariablen `DB_TYPE`, `SQLITE_PATH`, `API_KEY_FMP` nur als Namen aus `db/engine.py` und `core/finance_adapter.py`, Port 8050 aus `app.py`). PROJECT_OVERVIEW.md vom Nutzer abgenommen und committet.
